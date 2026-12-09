@@ -44,6 +44,7 @@ class AlarmRingingService : Service() {
     private var vibrator: Vibrator? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var volumeRampJob: Job? = null
+    private var alarmStartJob: Job? = null
     private var currentAlarmId: Long = -1L
     private var currentSnoozeCount: Int = 0
 
@@ -57,6 +58,8 @@ class AlarmRingingService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP_ALARM -> {
+                alarmStartJob?.cancel()
+                alarmStartJob = null
                 val alarmId = intent.getLongExtra(AlarmReceiver.EXTRA_ALARM_ID, currentAlarmId)
                 val isTest = intent.getBooleanExtra(EXTRA_IS_TEST, false)
                 if (!isTest && alarmId > 0L) clearPersistedSnoozeCount(alarmId)
@@ -64,6 +67,8 @@ class AlarmRingingService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_SNOOZE_ALARM -> {
+                alarmStartJob?.cancel()
+                alarmStartJob = null
                 val alarmId = intent.getLongExtra(AlarmReceiver.EXTRA_ALARM_ID, currentAlarmId)
                 val snoozeMinutes = intent.getIntExtra(EXTRA_SNOOZE_MINUTES, 10)
                 if (alarmId != -1L) {
@@ -95,7 +100,9 @@ class AlarmRingingService : Service() {
                 startForeground(NOTIFICATION_ID, notification)
                 acquireWakeLock()
 
-                serviceScope.launch {
+                alarmStartJob?.cancel()
+                val snoozeCount = currentSnoozeCount
+                alarmStartJob = serviceScope.launch {
                     val app = application as FajrAlarmApplication
                     val alarm = if (alarmId > 0) app.container.alarmRepository.getAlarmById(alarmId) else null
                     val label = alarm?.label?.ifBlank { "منبه الاستيقاظ" } ?: "تجربة المنبه"
@@ -105,7 +112,7 @@ class AlarmRingingService : Service() {
                     nm.notify(NOTIFICATION_ID, updatedNotification)
 
                     startAudioAndVibration(alarm)
-                    launchRingingActivity(alarmId, isTest, currentSnoozeCount)
+                    launchRingingActivity(alarmId, isTest, snoozeCount)
                 }
             }
         }
@@ -263,6 +270,8 @@ class AlarmRingingService : Service() {
 
     private fun acquireWakeLock() {
         runCatching {
+            if (wakeLock?.isHeld == true) wakeLock?.release()
+            wakeLock = null
             val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
             wakeLock = pm.newWakeLock(
                 PowerManager.PARTIAL_WAKE_LOCK,
@@ -284,6 +293,8 @@ class AlarmRingingService : Service() {
     }
 
     override fun onDestroy() {
+        alarmStartJob?.cancel()
+        alarmStartJob = null
         stopAudioAndVibration()
         runCatching {
             if (wakeLock?.isHeld == true) wakeLock?.release()
