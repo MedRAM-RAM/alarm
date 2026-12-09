@@ -1,0 +1,54 @@
+package com.example
+
+import com.example.alarm.AlarmChallengeGenerator
+import com.example.alarm.AlarmScheduler
+import com.example.data.local.AlarmEntity
+import com.example.data.local.RepeatDays
+import com.example.data.local.WordDifficulty
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Calendar
+
+class ExampleUnitTest {
+
+    @Test
+    fun randomWordGeneration_returnsNonEmptyWordForAllDifficulties() {
+        for (diff in WordDifficulty.entries) {
+            val arWord = AlarmChallengeGenerator.generateRandomWord(diff, "AR")
+            val enWord = AlarmChallengeGenerator.generateRandomWord(diff, "EN")
+            assertTrue(arWord.isNotBlank())
+            assertTrue(enWord.isNotBlank())
+        }
+    }
+
+    @Test
+    fun randomPatternGeneration_producesValidDistinctNodes() {
+        val pattern = AlarmChallengeGenerator.generateRandomPattern(5)
+        assertEquals(5, pattern.size)
+        assertEquals(5, pattern.toSet().size)
+        assertTrue(pattern.all { it in 0..8 })
+    }
+
+    @Test
+    fun nextTriggerMillis_oneShotPastTimeSchedulesTomorrow() {
+        val now = Calendar.getInstance().apply {
+            set(2026, Calendar.MAY, 10, 10, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+        val alarm = AlarmEntity(hour = 8, minute = 30, repeatDaysBitmask = 0)
+        val trigger = AlarmScheduler.computeNextTriggerMillis(alarm, now)
+        val triggerCal = Calendar.getInstance().apply { timeInMillis = trigger }
+
+        assertEquals(11, triggerCal.get(Calendar.DAY_OF_MONTH))
+        assertEquals(8, triggerCal.get(Calendar.HOUR_OF_DAY))
+        assertEquals(30, triggerCal.get(Calendar.MINUTE))
+    }
+
+    @Test
+    fun repeatDaysSummary_formatsEveryday() {
+        assertEquals("يومياً", RepeatDays.formatDaysSummary(0b1111111))
+        assertEquals("مرة واحدة", RepeatDays.formatDaysSummary(0))
+    }
+}

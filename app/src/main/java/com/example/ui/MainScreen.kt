@@ -1,0 +1,326 @@
+package com.example.ui
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.example.R
+import com.example.data.local.AlarmEntity
+import com.example.ui.components.AlarmEditorSheet
+import com.example.ui.components.CityPickerDialog
+import com.example.ui.screens.AlarmsScreen
+import com.example.ui.screens.SleepCalculatorScreen
+import com.example.ui.screens.StatsAndSettingsScreen
+import kotlinx.coroutines.launch
+
+const val ROUTE_ALARMS = "alarms"
+const val ROUTE_SLEEP_CALC = "sleep_calculator"
+const val ROUTE_STATS = "stats_settings"
+
+private data class NavTab(
+    val route: String,
+    val labelRes: Int,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector
+)
+
+@Composable
+fun MainScreen(viewModel: AlarmViewModel) {
+    val context = LocalContext.current
+    val navController = rememberNavController()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
+
+    val alarms by viewModel.alarms.collectAsStateWithLifecycle()
+    val nextAlarm by viewModel.nextAlarmInfo.collectAsStateWithLifecycle()
+    val weatherState by viewModel.weatherState.collectAsStateWithLifecycle()
+    val userPrefs by viewModel.userPrefs.collectAsStateWithLifecycle()
+    val wakeHistory by viewModel.wakeHistory.collectAsStateWithLifecycle()
+    val citySearchResults by viewModel.citySearchResults.collectAsStateWithLifecycle()
+    val isSearchingCities by viewModel.isSearchingCities.collectAsStateWithLifecycle()
+
+    var showEditorSheet by remember { mutableStateOf(false) }
+    var editingAlarm by remember { mutableStateOf<AlarmEntity?>(null) }
+    var showCityPicker by remember { mutableStateOf(false) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { }
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            viewModel.detectDeviceLocation()
+        } else {
+            coroutineScope.launch {
+                snackbarHostState.showSnackbar("يمكنك اختيار مدينتك يدوياً من القائمة")
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
+
+    val tabs = remember {
+        listOf(
+            NavTab(ROUTE_ALARMS, R.string.nav_alarms, Icons.Filled.Alarm, Icons.Outlined.Alarm),
+            NavTab(ROUTE_SLEEP_CALC, R.string.nav_sleep, Icons.Filled.Bedtime, Icons.Outlined.Bedtime),
+            NavTab(ROUTE_STATS, R.string.nav_stats, Icons.Filled.BarChart, Icons.Outlined.BarChart)
+        )
+    }
+
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = navBackStackEntry?.destination
+    val isAlarmsTab = currentDestination?.route == ROUTE_ALARMS
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val useRail = maxWidth >= 600.dp
+
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            contentWindowInsets = WindowInsets.safeDrawing,
+            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+            floatingActionButton = {
+                if (isAlarmsTab) {
+                    ExtendedFloatingActionButton(
+                        onClick = {
+                            editingAlarm = null
+                            showEditorSheet = true
+                        },
+                        icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                        text = { Text(stringResource(R.string.add_alarm)) },
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.testTag("add_alarm_fab")
+                    )
+                }
+            },
+            bottomBar = {
+                if (!useRail) {
+                    NavigationBar {
+                        tabs.forEach { tab ->
+                            val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = {
+                                    navController.navigate(tab.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                        contentDescription = stringResource(tab.labelRes)
+                                    )
+                                },
+                                label = { Text(stringResource(tab.labelRes)) }
+                            )
+                        }
+                    }
+                }
+            }
+        ) { innerPadding ->
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                if (useRail) {
+                    NavigationRail {
+                        tabs.forEach { tab ->
+                            val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
+                            NavigationRailItem(
+                                selected = selected,
+                                onClick = {
+                                    navController.navigate(tab.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                        contentDescription = stringResource(tab.labelRes)
+                                    )
+                                },
+                                label = { Text(stringResource(tab.labelRes)) }
+                            )
+                        }
+                    }
+                }
+
+                NavHost(
+                    navController = navController,
+                    startDestination = ROUTE_ALARMS,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    composable(ROUTE_ALARMS) {
+                        AlarmsScreen(
+                            alarms = alarms,
+                            nextAlarm = nextAlarm,
+                            weatherState = weatherState,
+                            cityName = userPrefs.cityName,
+                            isDarkTheme = userPrefs.isDarkTheme,
+                            onToggleTheme = { viewModel.setDarkTheme(!userPrefs.isDarkTheme) },
+                            onRefreshWeather = { viewModel.refreshCurrentWeather() },
+                            onOpenCityPicker = { showCityPicker = true },
+                            onAddAlarm = {
+                                editingAlarm = null
+                                showEditorSheet = true
+                            },
+                            onEditAlarm = { alarm ->
+                                editingAlarm = alarm
+                                showEditorSheet = true
+                            },
+                            onToggleAlarm = { alarm, enabled ->
+                                viewModel.toggleAlarm(alarm, enabled)
+                            },
+                            onTestAlarm = { alarm ->
+                                viewModel.testAlarmNow(alarm)
+                            },
+                            onQuickNap = { mins ->
+                                viewModel.scheduleQuickNap(mins)
+                                coroutineScope.launch {
+                                    snackbarHostState.showSnackbar("تم ضبط منبه القيلولة بعد $mins دقيقة")
+                                }
+                            },
+                            onQuickCreateTemplate = { h, m, label, method ->
+                                viewModel.createAlarmAt(h, m, label, method)
+                                coroutineScope.launch {
+                                    snackbarHostState.showSnackbar("تم إنشاء $label بنجاح")
+                                }
+                            }
+                        )
+                    }
+
+                    composable(ROUTE_SLEEP_CALC) {
+                        SleepCalculatorScreen(
+                            nextAlarm = nextAlarm,
+                            onScheduleAlarmAt = { h, m, label, method ->
+                                viewModel.createAlarmAt(h, m, label, method)
+                                coroutineScope.launch {
+                                    snackbarHostState.showSnackbar("تمت إضافة المنبه: $label")
+                                }
+                            }
+                        )
+                    }
+
+                    composable(ROUTE_STATS) {
+                        StatsAndSettingsScreen(
+                            wakeHistory = wakeHistory,
+                            userPrefs = userPrefs,
+                            onToggleDarkTheme = { viewModel.setDarkTheme(it) },
+                            onSelectWordLanguage = { viewModel.setWordLanguage(it) },
+                            onClearHistory = { viewModel.clearHistory() }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showEditorSheet) {
+        AlarmEditorSheet(
+            existingAlarm = editingAlarm,
+            onSave = { entity ->
+                viewModel.saveAlarm(entity)
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar("تم حفظ وتفعيل المنبه")
+                }
+            },
+            onDelete = { entity ->
+                viewModel.deleteAlarm(entity)
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar("تم حذف المنبه")
+                }
+            },
+            onDismiss = { showEditorSheet = false }
+        )
+    }
+
+    if (showCityPicker) {
+        CityPickerDialog(
+            currentCity = userPrefs.cityName,
+            searchResults = citySearchResults,
+            isSearching = isSearchingCities,
+            onSearchQueryChange = { viewModel.searchCities(it) },
+            onSelectCity = { viewModel.selectCity(it) },
+            onUseGpsLocation = {
+                val hasCoarse = ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED
+                if (hasCoarse) {
+                    viewModel.detectDeviceLocation()
+                } else {
+                    locationPermissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                }
+            },
+            onDismiss = { showCityPicker = false }
+        )
+    }
+}
