@@ -46,6 +46,54 @@ class ExampleUnitTest {
         assertEquals(30, triggerCal.get(Calendar.MINUTE))
     }
 
+
+    @Test
+    fun nextTriggerMillis_repeatingAlarmSkipsUnselectedDays() {
+        val now = Calendar.getInstance().apply {
+            set(2026, Calendar.MAY, 10, 10, 0, 0) // Sunday
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+        val mondayBit = 1 shl (Calendar.MONDAY - 1)
+        val alarm = AlarmEntity(
+            hour = 8,
+            minute = 30,
+            repeatDaysBitmask = mondayBit
+        )
+
+        val triggerCal = Calendar.getInstance().apply {
+            timeInMillis = AlarmScheduler.computeNextTriggerMillis(alarm, now)
+        }
+
+        assertEquals(Calendar.MONDAY, triggerCal.get(Calendar.DAY_OF_WEEK))
+        assertEquals(11, triggerCal.get(Calendar.DAY_OF_MONTH))
+        assertEquals(8, triggerCal.get(Calendar.HOUR_OF_DAY))
+        assertEquals(30, triggerCal.get(Calendar.MINUTE))
+    }
+
+    @Test
+    fun nextTriggerMillis_repeatingAlarmUsesNextSelectedDayWhenTodayHasPassed() {
+        val now = Calendar.getInstance().apply {
+            set(2026, Calendar.MAY, 10, 10, 0, 0) // Sunday
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+        val sundayBit = 1 shl (Calendar.SUNDAY - 1)
+        val wednesdayBit = 1 shl (Calendar.WEDNESDAY - 1)
+        val alarm = AlarmEntity(
+            hour = 8,
+            minute = 30,
+            repeatDaysBitmask = sundayBit or wednesdayBit
+        )
+
+        val triggerCal = Calendar.getInstance().apply {
+            timeInMillis = AlarmScheduler.computeNextTriggerMillis(alarm, now)
+        }
+
+        assertEquals(Calendar.WEDNESDAY, triggerCal.get(Calendar.DAY_OF_WEEK))
+        assertEquals(13, triggerCal.get(Calendar.DAY_OF_MONTH))
+    }
+
     @Test
     fun repeatDaysSummary_formatsEveryday() {
         assertEquals("يومياً", RepeatDays.formatDaysSummary(0b1111111))
