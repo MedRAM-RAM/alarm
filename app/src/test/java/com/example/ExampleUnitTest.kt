@@ -94,6 +94,54 @@ class ExampleUnitTest {
         assertEquals(13, triggerCal.get(Calendar.DAY_OF_MONTH))
     }
 
+
+    @Test
+    fun nextTriggerMillis_oneShotFutureTimeStaysOnToday() {
+        val now = Calendar.getInstance().apply {
+            set(2026, Calendar.MAY, 10, 10, 15, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val alarm = AlarmEntity(hour = 12, minute = 30, repeatDaysBitmask = 0)
+        val triggerCal = Calendar.getInstance().apply {
+            timeInMillis = AlarmScheduler.computeNextTriggerMillis(alarm, now)
+        }
+        assertEquals(10, triggerCal.get(Calendar.DAY_OF_MONTH))
+        assertEquals(12, triggerCal.get(Calendar.HOUR_OF_DAY))
+        assertEquals(30, triggerCal.get(Calendar.MINUTE))
+    }
+
+    @Test
+    fun nextTriggerMillis_exactCurrentMinuteMovesToTomorrow() {
+        val now = Calendar.getInstance().apply {
+            set(2026, Calendar.MAY, 10, 8, 30, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val alarm = AlarmEntity(hour = 8, minute = 30, repeatDaysBitmask = 0)
+        val triggerCal = Calendar.getInstance().apply {
+            timeInMillis = AlarmScheduler.computeNextTriggerMillis(alarm, now)
+        }
+        assertEquals(11, triggerCal.get(Calendar.DAY_OF_MONTH))
+        assertEquals(8, triggerCal.get(Calendar.HOUR_OF_DAY))
+        assertEquals(30, triggerCal.get(Calendar.MINUTE))
+    }
+
+    @Test
+    fun nextTriggerMillis_repeatingAlarmWrapsAcrossWeekBoundary() {
+        val now = Calendar.getInstance().apply {
+            set(2026, Calendar.MAY, 16, 9, 0, 0) // Saturday
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val fridayBit = 1 shl (Calendar.FRIDAY - 1)
+        val alarm = AlarmEntity(hour = 7, minute = 45, repeatDaysBitmask = fridayBit)
+        val triggerCal = Calendar.getInstance().apply {
+            timeInMillis = AlarmScheduler.computeNextTriggerMillis(alarm, now)
+        }
+        assertEquals(Calendar.FRIDAY, triggerCal.get(Calendar.DAY_OF_WEEK))
+        assertEquals(22, triggerCal.get(Calendar.DAY_OF_MONTH))
+        assertEquals(7, triggerCal.get(Calendar.HOUR_OF_DAY))
+        assertEquals(45, triggerCal.get(Calendar.MINUTE))
+    }
+
     @Test
     fun repeatDaysSummary_formatsEveryday() {
         assertEquals("يومياً", RepeatDays.formatDaysSummary(0b1111111))
