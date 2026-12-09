@@ -1,0 +1,28 @@
+<resources>
+    <string name="app_name">منبه فجر</string>
+    <string name="nav_alarms">المنبهات</string>
+    <string name="nav_sleep">حاسبة النوم</string>
+    <string name="nav_stats">الإحصائيات</string>
+    <string name="next_wakeup_title">وقت الاستيقاظ القادم</string>
+    <string name="no_active_alarm">لا يوجد منبه مفعّل حالياً</string>
+    <string name="weather_loading">جاري تحديث الطقس…</string>
+    <string name="weather_refresh">تحديث الطقس</string>
+    <string name="change_city">تغيير المدينة</string>
+    <string name="use_my_location">استخدام موقعي الحالي</string>
+    <string name="add_alarm">إضافة منبه</string>
+    <string name="edit_alarm">تعديل المنبه</string>
+    <string name="test_alarm">تجربة المنبه</string>
+    <string name="quick_nap_title">قيلولة سريعة</string>
+    <string name="dismiss_method_title">طريقة إغلاق المنبه</string>
+    <string name="method_word">كلمة عشوائية</string>
+    <string name="method_pattern">رسم النمط</string>
+    <string name="method_math">مسألة حسابية</string>
+    <string name="method_tap">نقر متتابع</string>
+    <string name="method_slide">سحب عادي</string>
+    <string name="snooze_label">غفوة</string>
+    <string name="dismiss_label">إيقاف المنبه</string>
+    <string name="save_alarm">حفظ المنبه</string>
+    <string name="delete_alarm">حذف المنبه</string>
+    <string name="cancel">إلغاء</string>
+    <string name="dawn_hero_cd">خلفية أفق الفجر</string>
+</resources>
