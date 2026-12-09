@@ -336,7 +336,7 @@ fun MainScreen(viewModel: AlarmViewModel) {
                     }
                 }
             }
-        )
+        }
     }
 
     if (showEditorSheet) {
