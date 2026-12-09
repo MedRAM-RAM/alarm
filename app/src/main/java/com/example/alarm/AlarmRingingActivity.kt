@@ -87,12 +87,14 @@ class AlarmRingingActivity : ComponentActivity() {
                             val durationSec = ((System.currentTimeMillis() - startMillis) / 1000L).toInt()
                                 .coerceAtLeast(1)
                             lifecycleScope.launch {
-                                app.container.alarmRepository.recordWakeHistory(
-                                    alarmLabel = activeAlarm.label,
-                                    dismissMethod = activeAlarm.dismissMethod,
-                                    snoozeCount = snoozeCount,
-                                    challengeDurationSeconds = durationSec
-                                )
+                                if (!isTest) {
+                                    app.container.alarmRepository.recordWakeHistory(
+                                        alarmLabel = activeAlarm.label,
+                                        dismissMethod = activeAlarm.dismissMethod,
+                                        snoozeCount = snoozeCount,
+                                        challengeDurationSeconds = durationSec
+                                    )
+                                }
                                 if (!isTest && activeAlarm.id > 0) {
                                     if (activeAlarm.repeatDaysBitmask == 0) {
                                         app.container.alarmRepository.toggleAlarm(activeAlarm, false)
@@ -131,6 +133,8 @@ class AlarmRingingActivity : ComponentActivity() {
     private fun stopRingingService() {
         val stopIntent = Intent(this, AlarmRingingService::class.java).apply {
             action = AlarmRingingService.ACTION_STOP_ALARM
+            putExtra(AlarmReceiver.EXTRA_ALARM_ID, intent.getLongExtra(AlarmReceiver.EXTRA_ALARM_ID, -1L))
+            putExtra(AlarmRingingService.EXTRA_IS_TEST, intent.getBooleanExtra(AlarmRingingService.EXTRA_IS_TEST, false))
         }
         startService(stopIntent)
     }
