@@ -82,7 +82,7 @@ fun StatsAndSettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     StatBox(
-                        title = "مرات الاستيقاظ",
+                        title = "سجلات معروضة",
                         value = totalWakeups.toString(),
                         modifier = Modifier.weight(1f)
                     )
@@ -183,7 +183,7 @@ fun StatsAndSettingsScreen(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "سجل الاستيقاظ الأخير",
+                            text = "سجل الاستيقاظ (آخر 50)",
                             style = MaterialTheme.typography.titleMedium
                         )
                     }
@@ -246,7 +246,7 @@ fun StatsAndSettingsScreen(
                                 Column {
                                     Text(item.alarmLabel, style = MaterialTheme.typography.titleSmall)
                                     Text(
-                                        text = "$methodTitle • $dateText",
+                                        text = "$methodTitle • $dateText • ${item.snoozeCount} غفوات",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
