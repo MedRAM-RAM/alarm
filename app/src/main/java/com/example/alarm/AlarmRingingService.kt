@@ -50,6 +50,9 @@ class AlarmRingingService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP_ALARM -> {
+                val alarmId = intent.getLongExtra(AlarmReceiver.EXTRA_ALARM_ID, currentAlarmId)
+                val isTest = intent.getBooleanExtra(EXTRA_IS_TEST, false)
+                if (!isTest && alarmId > 0L) clearPersistedSnoozeCount(alarmId)
                 stopAlarmAndSelf()
                 return START_NOT_STICKY
             }
@@ -68,7 +71,14 @@ class AlarmRingingService : Service() {
                 val isTest = intent.action == ACTION_TEST_ALARM
                 val isSnooze = intent.getBooleanExtra(AlarmReceiver.EXTRA_IS_SNOOZE, false)
                 currentAlarmId = alarmId
-                if (isSnooze) currentSnoozeCount += 1 else currentSnoozeCount = 0
+                currentSnoozeCount = when {
+                    isTest || alarmId <= 0L -> 0
+                    isSnooze -> incrementPersistedSnoozeCount(alarmId)
+                    else -> {
+                        clearPersistedSnoozeCount(alarmId)
+                        0
+                    }
+                }
 
                 val notification = buildRingingNotification(
                     alarmId = alarmId,
@@ -93,6 +103,22 @@ class AlarmRingingService : Service() {
             }
         }
         return START_NOT_STICKY
+    }
+
+    private fun snoozePreferences() =
+        getSharedPreferences("alarm_runtime_state", Context.MODE_PRIVATE)
+
+    private fun snoozeCountKey(alarmId: Long) = "snooze_count_$alarmId"
+
+    private fun incrementPersistedSnoozeCount(alarmId: Long): Int {
+        val prefs = snoozePreferences()
+        val next = (prefs.getInt(snoozeCountKey(alarmId), 0) + 1).coerceAtMost(100)
+        prefs.edit().putInt(snoozeCountKey(alarmId), next).apply()
+        return next
+    }
+
+    private fun clearPersistedSnoozeCount(alarmId: Long) {
+        snoozePreferences().edit().remove(snoozeCountKey(alarmId)).apply()
     }
 
     private fun launchRingingActivity(alarmId: Long, isTest: Boolean, snoozeCount: Int) {
