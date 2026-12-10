@@ -49,6 +49,8 @@ fun StatsAndSettingsScreen(
     onToggleDarkTheme: (Boolean) -> Unit,
     onSelectWordLanguage: (String) -> Unit,
     onClearHistory: () -> Unit,
+    onToggleAutoUpdates: (Boolean) -> Unit,
+    onToggleBetaUpdates: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val totalWakeups = wakeHistory.size
@@ -116,6 +118,45 @@ fun StatsAndSettingsScreen(
                             text = "تخصيص التطبيق",
                             style = MaterialTheme.typography.titleMedium
                         )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("التحديث الهوائي التلقائي", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    "عند التفعيل يصبح مسار المستقر إلزامياً، ويتم فحص التحديثات تلقائياً.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = userPrefs.autoUpdatesEnabled,
+                                onCheckedChange = onToggleAutoUpdates
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("استقبال الإصدارات التجريبية", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    "اختياري؛ عند إيقافه لن يتم تنزيل النسخ التجريبية.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = userPrefs.betaUpdatesEnabled,
+                                enabled = userPrefs.autoUpdatesEnabled,
+                                onCheckedChange = onToggleBetaUpdates
+                            )
+                        }
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
