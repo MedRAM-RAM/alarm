@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.fajralarm.mrxkqv"
     minSdk = 24
     targetSdk = 36
-    versionCode = 13
-    versionName = "1.0.13"
+    versionCode = 14
+    versionName = "1.0.14"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -99,6 +99,7 @@ dependencies {
   implementation(libs.androidx.compose.ui.tooling.preview)
   implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.datastore.preferences)
+  implementation("androidx.work:work-runtime-ktx:2.10.1")
   implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.lifecycle.viewmodel.compose)
