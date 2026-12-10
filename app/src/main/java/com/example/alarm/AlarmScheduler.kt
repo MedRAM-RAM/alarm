@@ -25,7 +25,7 @@ class AlarmScheduler(private val context: Context) {
     }
 
     fun scheduleSnooze(alarmId: Long, snoozeMinutes: Int) {
-        val triggerMillis = System.currentTimeMillis() + snoozeMinutes * 60_000L
+        val triggerMillis = computeSnoozeTargetMillis(snoozeMinutes = snoozeMinutes)
         scheduleExactAt(alarmId, triggerMillis, isSnooze = true)
     }
 
@@ -120,6 +120,11 @@ class AlarmScheduler(private val context: Context) {
             candidate.add(Calendar.DAY_OF_YEAR, 1)
             return candidate.timeInMillis
         }
+
+        fun computeSnoozeTargetMillis(
+            nowMillis: Long = System.currentTimeMillis(),
+            snoozeMinutes: Int
+        ): Long = nowMillis + snoozeMinutes.coerceAtLeast(1) * 60_000L
 
         fun computeQuickNapTargetMillis(
             nowMillis: Long = System.currentTimeMillis(),
