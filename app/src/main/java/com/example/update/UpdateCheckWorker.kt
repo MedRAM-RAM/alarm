@@ -45,7 +45,15 @@ class UpdateCheckWorker(
             }
             val release = selected ?: return@withContext Result.success()
             val tag = release.optString("tag_name").removePrefix("v")
-            if (!isNewer(tag, BuildConfig.VERSION_NAME)) return@withContext Result.success()
+            if (!isNewer(tag, BuildConfig.VERSION_NAME)) {
+                applicationContext.getSharedPreferences(AppUpdater.PREFS, Context.MODE_PRIVATE)
+                    .edit()
+                    .remove(AppUpdater.KEY_AVAILABLE_VERSION)
+                    .remove(AppUpdater.KEY_AVAILABLE_URL)
+                    .remove(AppUpdater.KEY_DOWNLOAD_ID)
+                    .apply()
+                return@withContext Result.success()
+            }
             val assets = release.optJSONArray("assets") ?: return@withContext Result.success()
             var apkUrl: String? = null
             for (index in 0 until assets.length()) {
@@ -62,11 +70,21 @@ class UpdateCheckWorker(
             val oldId = state.getLong(AppUpdater.KEY_DOWNLOAD_ID, -1L)
             if (oldId >= 0L) {
                 val cursor = manager.query(DownloadManager.Query().setFilterById(oldId))
-                val stillActive = cursor?.use {
-                    it.moveToFirst() && it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) in
-                        setOf(DownloadManager.STATUS_PENDING, DownloadManager.STATUS_RUNNING, DownloadManager.STATUS_PAUSED)
-                } ?: false
-                if (stillActive) return@withContext Result.success()
+                var existingStatus = -1
+                cursor?.use {
+                    if (it.moveToFirst()) {
+                        existingStatus = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                    }
+                }
+                if (existingStatus in setOf(
+                        DownloadManager.STATUS_PENDING,
+                        DownloadManager.STATUS_RUNNING,
+                        DownloadManager.STATUS_PAUSED
+                    )
+                ) return@withContext Result.success()
+                if (existingStatus == DownloadManager.STATUS_SUCCESSFUL &&
+                    state.getString(AppUpdater.KEY_AVAILABLE_VERSION, null) == tag
+                ) return@withContext Result.success()
             }
 
             state.edit()
