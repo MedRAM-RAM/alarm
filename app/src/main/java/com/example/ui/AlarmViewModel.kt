@@ -257,6 +257,25 @@ class AlarmViewModel(
         }
     }
 
+    fun duplicateAlarm(alarm: AlarmEntity) {
+        viewModelScope.launch {
+            val duplicateLabel = if (alarm.label.isBlank()) {
+                "نسخة من المنبه"
+            } else {
+                "نسخة من " + alarm.label
+            }
+            alarmRepository.saveAlarm(
+                alarm.copy(
+                    id = 0L,
+                    label = duplicateLabel,
+                    isEnabled = false,
+                    createdAt = System.currentTimeMillis()
+                )
+            )
+            _nowMillis.value = System.currentTimeMillis()
+        }
+    }
+
     fun scheduleQuickNap(minutes: Int) {
         viewModelScope.launch {
             val cal = Calendar.getInstance().apply {
