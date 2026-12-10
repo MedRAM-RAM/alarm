@@ -3,8 +3,10 @@ package com.example
 import com.example.alarm.AlarmChallengeGenerator
 import com.example.alarm.AlarmScheduler
 import com.example.data.local.AlarmEntity
+import com.example.data.local.DismissMethod
 import com.example.data.local.RepeatDays
 import com.example.data.local.WordDifficulty
+import com.example.data.local.PatternMode
 import com.example.data.local.SoundPreset
 import com.example.ui.AlarmListFilter
 import com.example.ui.filteredBy
