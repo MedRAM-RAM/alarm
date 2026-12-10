@@ -13,6 +13,9 @@ interface AlarmDao {
     @Query("SELECT * FROM alarms ORDER BY hour ASC, minute ASC")
     fun getAllAlarms(): Flow<List<AlarmEntity>>
 
+    @Query("SELECT * FROM alarms")
+    suspend fun getAllAlarmsOnce(): List<AlarmEntity>
+
     @Query("SELECT * FROM alarms WHERE isEnabled = 1")
     suspend fun getEnabledAlarmsOnce(): List<AlarmEntity>
 
@@ -30,6 +33,9 @@ interface AlarmDao {
 
     @Query("UPDATE alarms SET isEnabled = :enabled WHERE id = :id")
     suspend fun setAlarmEnabled(id: Long, enabled: Boolean)
+
+    @Query("UPDATE alarms SET isEnabled = :enabled")
+    suspend fun setAllAlarmsEnabled(enabled: Boolean)
 
     @Query("SELECT * FROM wake_history ORDER BY dismissedAtMillis DESC LIMIT 50")
     fun getRecentWakeHistory(): Flow<List<WakeHistoryEntity>>
