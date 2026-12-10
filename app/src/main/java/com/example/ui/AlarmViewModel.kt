@@ -190,6 +190,7 @@ class AlarmViewModel(
             return
         }
 
+        _citySearchResults.value = emptyList()
         citySearchJob = viewModelScope.launch {
             delay(CITY_SEARCH_DEBOUNCE_MILLIS)
             _isSearchingCities.value = true
