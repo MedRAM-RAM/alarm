@@ -433,11 +433,12 @@ fun AlarmEditorSheet(
                         text = "مدة الغفوة:",
                         style = MaterialTheme.typography.bodyMedium
                     )
-                    listOf(5, 10, 15).forEach { mins ->
+                    listOf(5, 10, 15, 20, 30).forEach { mins ->
                         FilterChip(
                             selected = snoozeMinutes == mins,
                             onClick = { snoozeMinutes = mins },
-                            label = { Text("$mins د") }
+                            label = { Text("$mins د") },
+                            modifier = Modifier.testTag("snooze_preset_$mins")
                         )
                     }
                 }
