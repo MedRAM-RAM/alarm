@@ -121,6 +121,21 @@ class AlarmScheduler(private val context: Context) {
             return candidate.timeInMillis
         }
 
+        fun computeQuickNapTargetMillis(
+            nowMillis: Long = System.currentTimeMillis(),
+            minutes: Int
+        ): Long {
+            val target = Calendar.getInstance().apply {
+                timeInMillis = nowMillis
+                val hasPartialMinute = get(Calendar.SECOND) > 0 || get(Calendar.MILLISECOND) > 0
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+                if (hasPartialMinute) add(Calendar.MINUTE, 1)
+                add(Calendar.MINUTE, minutes.coerceAtLeast(1))
+            }
+            return target.timeInMillis
+        }
+
         fun formatTime12Hour(hour24: Int, minute: Int): Pair<String, String> {
             val isPm = hour24 >= 12
             val hour12 = when {
