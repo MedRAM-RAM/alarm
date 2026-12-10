@@ -100,10 +100,10 @@ class UserPreferencesRepository(private val context: Context) {
             prefs[Keys.CACHED_TEMP] = tempC
             prefs[Keys.CACHED_FEELS_LIKE] = feelsLikeC
             prefs[Keys.CACHED_WEATHER_CODE] = weatherCode
-            highC?.let { prefs[Keys.CACHED_HIGH] = it }
-            lowC?.let { prefs[Keys.CACHED_LOW] = it }
-            windKmh?.let { prefs[Keys.CACHED_WIND] = it }
-            humidity?.let { prefs[Keys.CACHED_HUMIDITY] = it }
+            if (highC == null) prefs.remove(Keys.CACHED_HIGH) else prefs[Keys.CACHED_HIGH] = highC
+            if (lowC == null) prefs.remove(Keys.CACHED_LOW) else prefs[Keys.CACHED_LOW] = lowC
+            if (windKmh == null) prefs.remove(Keys.CACHED_WIND) else prefs[Keys.CACHED_WIND] = windKmh
+            if (humidity == null) prefs.remove(Keys.CACHED_HUMIDITY) else prefs[Keys.CACHED_HUMIDITY] = humidity
             prefs[Keys.CACHED_UPDATED] = System.currentTimeMillis()
         }
     }
