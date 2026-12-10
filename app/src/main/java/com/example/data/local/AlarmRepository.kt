@@ -30,6 +30,14 @@ class AlarmRepository(
         scheduler.scheduleAlarm(updated)
     }
 
+    suspend fun setAllAlarmsEnabled(enabled: Boolean) {
+        val alarms = alarmDao.getAllAlarmsOnce()
+        alarmDao.setAllAlarmsEnabled(enabled)
+        alarms.forEach { alarm ->
+            scheduler.scheduleAlarm(alarm.copy(isEnabled = enabled))
+        }
+    }
+
     suspend fun deleteAlarm(alarm: AlarmEntity) {
         scheduler.cancelAlarm(alarm.id)
         alarmDao.deleteAlarm(alarm)
