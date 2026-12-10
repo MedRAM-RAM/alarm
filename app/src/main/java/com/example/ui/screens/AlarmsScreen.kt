@@ -33,6 +33,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +42,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -82,6 +87,13 @@ fun AlarmsScreen(
     onQuickCreateTemplate: (Int, Int, String, DismissMethod) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var alarmFilter by remember { mutableStateOf("all") }
+    val visibleAlarms = when (alarmFilter) {
+        "enabled" -> alarms.filter { it.isEnabled }
+        "disabled" -> alarms.filterNot { it.isEnabled }
+        else -> alarms
+    }
+
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
@@ -209,6 +221,19 @@ fun AlarmsScreen(
                 }
             }
 
+            if (alarms.isNotEmpty()) {
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(selected = alarmFilter == "all", onClick = { alarmFilter = "all" }, label = { Text("الكل (${alarms.size})") }, modifier = Modifier.testTag("alarm_filter_all"))
+                        FilterChip(selected = alarmFilter == "enabled", onClick = { alarmFilter = "enabled" }, label = { Text("مفعلة (${alarms.count { it.isEnabled }})") }, modifier = Modifier.testTag("alarm_filter_enabled"))
+                        FilterChip(selected = alarmFilter == "disabled", onClick = { alarmFilter = "disabled" }, label = { Text("متوقفة (${alarms.count { !it.isEnabled }})") }, modifier = Modifier.testTag("alarm_filter_disabled"))
+                    }
+                }
+            }
+
             if (alarms.isEmpty()) {
                 item {
                     EmptyAlarmsCard(
@@ -216,8 +241,18 @@ fun AlarmsScreen(
                         onQuickCreateTemplate = onQuickCreateTemplate
                     )
                 }
+            } else if (visibleAlarms.isEmpty()) {
+                item {
+                    Text(
+                        text = if (alarmFilter == "enabled") "لا توجد منبهات مفعلة" else "لا توجد منبهات متوقفة",
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
             } else {
-                items(alarms, key = { it.id }) { alarm ->
+                items(visibleAlarms, key = { it.id }) { alarm ->
                     AlarmCard(
                         alarm = alarm,
                         onClick = { onEditAlarm(alarm) },
