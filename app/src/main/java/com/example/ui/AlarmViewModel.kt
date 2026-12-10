@@ -27,6 +27,8 @@ import com.example.data.weather.WmoWeatherMapper
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -98,6 +100,7 @@ class AlarmViewModel(
 
     private val _isSearchingCities = MutableStateFlow(false)
     val isSearchingCities: StateFlow<Boolean> = _isSearchingCities.asStateFlow()
+    private var citySearchJob: Job? = null
 
     init {
         startClockTicker()
@@ -178,16 +181,29 @@ class AlarmViewModel(
     }
 
     fun searchCities(query: String) {
-        viewModelScope.launch {
-            if (query.trim().length < 2) {
-                _citySearchResults.value = emptyList()
-                return@launch
-            }
+        val normalizedQuery = query.trim()
+        citySearchJob?.cancel()
+        _isSearchingCities.value = false
+
+        if (normalizedQuery.length < MIN_CITY_QUERY_LENGTH) {
+            _citySearchResults.value = emptyList()
+            return
+        }
+
+        _citySearchResults.value = emptyList()
+        citySearchJob = viewModelScope.launch {
+            delay(CITY_SEARCH_DEBOUNCE_MILLIS)
             _isSearchingCities.value = true
-            weatherRepository.searchCities(query).onSuccess { list ->
-                _citySearchResults.value = list
+            try {
+                val result = weatherRepository.searchCities(normalizedQuery)
+                if (!isActive) return@launch
+                result.fold(
+                    onSuccess = { cities -> _citySearchResults.value = cities },
+                    onFailure = { _citySearchResults.value = emptyList() }
+                )
+            } finally {
+                if (isActive) _isSearchingCities.value = false
             }
-            _isSearchingCities.value = false
         }
     }
 
@@ -250,9 +266,7 @@ class AlarmViewModel(
 
     fun setAllAlarmsEnabled(enabled: Boolean) {
         viewModelScope.launch {
-            alarms.value.filter { it.isEnabled != enabled }.forEach { alarm ->
-                alarmRepository.toggleAlarm(alarm, enabled)
-            }
+            alarmRepository.setAllAlarmsEnabled(enabled)
             _nowMillis.value = System.currentTimeMillis()
         }
     }
@@ -279,7 +293,10 @@ class AlarmViewModel(
     fun scheduleQuickNap(minutes: Int) {
         viewModelScope.launch {
             val cal = Calendar.getInstance().apply {
-                add(Calendar.MINUTE, minutes)
+                timeInMillis = AlarmScheduler.computeQuickNapTargetMillis(
+                    nowMillis = System.currentTimeMillis(),
+                    minutes = minutes
+                )
             }
             val napAlarm = AlarmEntity(
                 hour = cal.get(Calendar.HOUR_OF_DAY),
@@ -338,6 +355,9 @@ class AlarmViewModel(
     }
 
     companion object {
+        private const val MIN_CITY_QUERY_LENGTH = 2
+        private const val CITY_SEARCH_DEBOUNCE_MILLIS = 300L
+
         val Factory: ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>, extras: androidx.lifecycle.viewmodel.CreationExtras): T {
