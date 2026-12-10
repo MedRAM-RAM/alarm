@@ -315,4 +315,63 @@ class ExampleUnitTest {
         assertEquals("معتدل", com.example.data.weather.WmoWeatherMapper.toArabicCondition(999))
     }
 
+
+    @Test
+    fun alarmNormalization_clampsTimeAndSnoozeAndTrimsLabel() {
+        val normalized = AlarmEntity(
+            hour = 27,
+            minute = -4,
+            label = "  Morning alarm with a long name  ",
+            snoozeMinutes = 0
+        ).normalizedForStorage()
+
+        assertEquals(23, normalized.hour)
+        assertEquals(0, normalized.minute)
+        assertEquals("Morning alarm with a long name", normalized.label)
+        assertEquals(1, normalized.snoozeMinutes)
+    }
+
+    @Test
+    fun alarmNormalization_removesInvalidRepeatBitsAndFallsBackToSafeEnums() {
+        val normalized = AlarmEntity(
+            hour = 8,
+            minute = 30,
+            repeatDaysBitmask = -1,
+            dismissMethod = "UNKNOWN",
+            wordDifficulty = "UNKNOWN",
+            patternMode = "UNKNOWN",
+            soundPreset = "UNKNOWN"
+        ).normalizedForStorage()
+
+        assertEquals(0b1111111, normalized.repeatDaysBitmask)
+        assertEquals(DismissMethod.WORD.name, normalized.dismissMethod)
+        assertEquals(WordDifficulty.MEDIUM.name, normalized.wordDifficulty)
+        assertEquals(PatternMode.RANDOM_TRACE.name, normalized.patternMode)
+        assertEquals(SoundPreset.DEFAULT_ALARM.name, normalized.soundPreset)
+    }
+
+    @Test
+    fun alarmNormalization_repairsInvalidCustomPatternAndLimitsLabelLength() {
+        val normalized = AlarmEntity(
+            hour = 6,
+            minute = 0,
+            label = "x".repeat(100),
+            customPattern = "1,1,99"
+        ).normalizedForStorage()
+
+        assertEquals("0,1,2,4,6", normalized.customPattern)
+        assertEquals(60, normalized.label.length)
+    }
+
+    @Test
+    fun alarmNormalization_preservesValidCustomPattern() {
+        val normalized = AlarmEntity(
+            hour = 6,
+            minute = 0,
+            customPattern = "0, 2, 4, 6, 8"
+        ).normalizedForStorage()
+
+        assertEquals("0,2,4,6,8", normalized.customPattern)
+    }
+
 }
