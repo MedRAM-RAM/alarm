@@ -287,4 +287,18 @@ class ExampleUnitTest {
         assertEquals(15, target.get(Calendar.MINUTE))
     }
 
+
+    @Test
+    fun snooze_zeroOrNegativeDurationIsClampedToOneMinute() {
+        val now = 1_000_000L
+        assertEquals(now + 60_000L, AlarmScheduler.computeSnoozeTargetMillis(now, 0))
+        assertEquals(now + 60_000L, AlarmScheduler.computeSnoozeTargetMillis(now, -5))
+    }
+
+    @Test
+    fun snooze_positiveDurationUsesRequestedMinutes() {
+        val now = 1_000_000L
+        assertEquals(now + 10 * 60_000L, AlarmScheduler.computeSnoozeTargetMillis(now, 10))
+    }
+
 }
