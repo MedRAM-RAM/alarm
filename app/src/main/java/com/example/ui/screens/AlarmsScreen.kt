@@ -20,6 +20,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -118,8 +126,36 @@ fun AlarmsScreen(
     val visibleAlarms = alarms.filteredBy(alarmFilter)
     val nowMillis = System.currentTimeMillis()
 
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val glowTransition = rememberInfiniteTransition(label = "dawn_glow")
+    val glow by glowTransition.animateFloat(
+        initialValue = 0.10f,
+        targetValue = 0.24f,
+        animationSpec = infiniteRepeatable(tween(4200), RepeatMode.Reverse),
+        label = "dawn_glow_alpha"
+    )
+    val hourNow = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
+    val dawnBoost = if (hourNow in 4..8) 0.14f else 0f
+
     Box(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .drawBehind {
+                if (isDark) {
+                    drawRect(
+                        Brush.verticalGradient(
+                            listOf(Color(0xFF0B1026), Color(0xFF1B1440), Color(0xFF060A13))
+                        )
+                    )
+                    drawRect(
+                        Brush.radialGradient(
+                            colors = listOf(Color(0xFFFF7A59).copy(alpha = glow + dawnBoost), Color.Transparent),
+                            center = Offset(size.width / 2f, size.height * 1.02f),
+                            radius = size.height * 0.7f
+                        )
+                    )
+                }
+            },
         contentAlignment = Alignment.TopCenter
     ) {
         LazyColumn(
@@ -127,7 +163,7 @@ fun AlarmsScreen(
                 .widthIn(max = 720.dp)
                 .fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Compact Top Bar
             item {
@@ -190,6 +226,43 @@ fun AlarmsScreen(
                                 )
                             }
                         }
+                    }
+                }
+            }
+
+            if (nextAlarm != null) {
+                item {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(0.dp)
+                    ) {
+                        Text(
+                            text = "المنبه القادم",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = DawnAmber
+                        )
+                        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = nextAlarm.timeText,
+                                style = MaterialTheme.typography.displayLarge.copy(
+                                    fontSize = 76.sp,
+                                    lineHeight = 80.sp,
+                                    fontWeight = FontWeight.Light
+                                ),
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            Text(
+                                text = nextAlarm.periodText,
+                                style = MaterialTheme.typography.titleLarge,
+                                color = DawnAmber,
+                                modifier = Modifier.padding(bottom = 14.dp)
+                            )
+                        }
+                        Text(
+                            text = nextAlarm.remainingText,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
@@ -420,13 +493,15 @@ private fun AlarmCard(
             .testTag("alarm_card_${alarm.id}"),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
-            containerColor = if (alarm.isEnabled) {
+            containerColor = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
+                Color.White.copy(alpha = if (alarm.isEnabled) 0.09f else 0.04f)
+            } else if (alarm.isEnabled) {
                 MaterialTheme.colorScheme.surfaceContainer
             } else {
                 MaterialTheme.colorScheme.surface
             }
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (alarm.isEnabled) 4.dp else 0.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             modifier = Modifier
