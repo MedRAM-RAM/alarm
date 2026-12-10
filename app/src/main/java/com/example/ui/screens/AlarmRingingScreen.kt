@@ -70,6 +70,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -134,6 +136,17 @@ fun AlarmRingingScreen(
         label = "pulse_scale"
     )
 
+    val glowAlpha by pulseTransition.animateFloat(
+        initialValue = 0.18f,
+        targetValue = 0.42f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2600),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "sunrise_glow"
+    )
+    val glowColor = MaterialTheme.colorScheme.primary
+
     val bgGradient = Brush.verticalGradient(
         colors = listOf(
             MaterialTheme.colorScheme.background,
@@ -158,6 +171,19 @@ fun AlarmRingingScreen(
             .navigationBarsPadding(),
         contentAlignment = Alignment.TopCenter
     ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawBehind {
+                    drawRect(
+                        Brush.radialGradient(
+                            colors = listOf(glowColor.copy(alpha = glowAlpha), Color.Transparent),
+                            center = Offset(size.width / 2f, size.height),
+                            radius = size.height * 0.75f
+                        )
+                    )
+                }
+        )
         Column(
             modifier = Modifier
                 .widthIn(max = 560.dp)
