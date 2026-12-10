@@ -74,6 +74,7 @@ fun AlarmsScreen(
     onAddAlarm: () -> Unit,
     onEditAlarm: (AlarmEntity) -> Unit,
     onToggleAlarm: (AlarmEntity, Boolean) -> Unit,
+    onToggleAllAlarms: (Boolean) -> Unit,
     onTestAlarm: (AlarmEntity) -> Unit,
     onQuickNap: (Int) -> Unit,
     onQuickCreateTemplate: (Int, Int, String, DismissMethod) -> Unit,
@@ -188,14 +189,19 @@ fun AlarmsScreen(
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     if (alarms.isNotEmpty()) {
-                        TextButton(onClick = onAddAlarm) {
-                            Icon(
-                                imageVector = Icons.Filled.AddAlarm,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("منبه جديد")
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val allEnabled = alarms.all { it.isEnabled }
+                            TextButton(
+                                onClick = { onToggleAllAlarms(!allEnabled) },
+                                modifier = Modifier.testTag("toggle_all_alarms")
+                            ) {
+                                Text(if (allEnabled) "إيقاف الكل" else "تفعيل الكل")
+                            }
+                            TextButton(onClick = onAddAlarm) {
+                                Icon(Icons.Filled.AddAlarm, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("إضافة")
+                            }
                         }
                     }
                 }

@@ -248,6 +248,15 @@ class AlarmViewModel(
         }
     }
 
+    fun setAllAlarmsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            alarms.value.filter { it.isEnabled != enabled }.forEach { alarm ->
+                alarmRepository.toggleAlarm(alarm, enabled)
+            }
+            _nowMillis.value = System.currentTimeMillis()
+        }
+    }
+
     fun scheduleQuickNap(minutes: Int) {
         viewModelScope.launch {
             val cal = Calendar.getInstance().apply {
