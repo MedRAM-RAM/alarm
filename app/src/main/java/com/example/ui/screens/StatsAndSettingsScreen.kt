@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +22,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -28,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -39,12 +45,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
 import com.example.data.local.DismissMethod
 import com.example.data.local.UserPrefsState
 import com.example.data.local.WakeHistoryEntity
+import com.example.ui.DailyWakeBar
+import com.example.ui.WakeStatsUiModel
+import com.example.ui.theme.DawnAmber
+import com.example.ui.theme.SkyCyan
 import com.example.update.AppUpdater
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -54,31 +70,31 @@ import java.util.Locale
 @Composable
 fun StatsAndSettingsScreen(
     wakeHistory: List<WakeHistoryEntity>,
+    wakeStats: WakeStatsUiModel,
     userPrefs: UserPrefsState,
     onToggleDarkTheme: (Boolean) -> Unit,
     onSelectWordLanguage: (String) -> Unit,
     onClearHistory: () -> Unit,
     onToggleAutoUpdates: (Boolean) -> Unit,
     onToggleBetaUpdates: (Boolean) -> Unit,
+    onCheckUpdatesNow: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     var downloadProgress by remember { mutableStateOf<Pair<Int, String>?>(null) }
     var availableVersion by remember { mutableStateOf(AppUpdater.availableVersion(context)) }
-    LaunchedEffect(userPrefs.autoUpdatesEnabled) {
-        while (userPrefs.autoUpdatesEnabled) {
+    var canInstallPackages by remember { mutableStateOf(AppUpdater.canInstallPackages(context)) }
+    var manualCheckRequested by remember { mutableStateOf(false) }
+
+    LaunchedEffect(userPrefs.autoUpdatesEnabled, manualCheckRequested) {
+        while (userPrefs.autoUpdatesEnabled || manualCheckRequested) {
             downloadProgress = AppUpdater.downloadProgress(context)
             availableVersion = AppUpdater.availableVersion(context)
+            canInstallPackages = AppUpdater.canInstallPackages(context)
             delay(1000L)
         }
         downloadProgress = null
     }
-
-    val totalWakeups = wakeHistory.size
-    val avgSolveSeconds = if (wakeHistory.isEmpty()) 0 else {
-        wakeHistory.map { it.challengeDurationSeconds }.average().toInt()
-    }
-    val zeroSnoozeCount = wakeHistory.count { it.snoozeCount == 0 }
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -98,34 +114,99 @@ fun StatsAndSettingsScreen(
                 )
             }
 
-            // Summary metrics
+            // Lifetime Summary metrics
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     StatBox(
-                        title = "سجلات معروضة",
-                        value = totalWakeups.toString(),
+                        title = "إجمالي الاستيقاظ",
+                        value = wakeStats.totalWakeups.toString(),
                         modifier = Modifier.weight(1f)
                     )
                     StatBox(
-                        title = "متوسط حل التحدي",
-                        value = "${avgSolveSeconds} ث",
+                        title = "متوسط التحدي",
+                        value = "${wakeStats.avgSolveSeconds} ث",
                         modifier = Modifier.weight(1f)
                     )
                     StatBox(
                         title = "بدون غفوة",
-                        value = zeroSnoozeCount.toString(),
+                        value = wakeStats.zeroSnoozeCount.toString(),
                         modifier = Modifier.weight(1f)
                     )
+                }
+            }
+
+            // 7-Day Activity & Streak Card
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(
+                            1.dp,
+                            MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                            MaterialTheme.shapes.large
+                        ),
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "نشاط آخر 7 أيام",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Surface(
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                                shape = RoundedCornerShape(50.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.LocalFireDepartment,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "سلسلة: ${wakeStats.currentStreakDays} أيام",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
+                            }
+                        }
+
+                        if (wakeStats.last7Days.isNotEmpty()) {
+                            WeeklyWakeBarChart(bars = wakeStats.last7Days)
+                        }
+                    }
                 }
             }
 
             // Preferences Card
             item {
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(
+                            1.dp,
+                            MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                            MaterialTheme.shapes.large
+                        ),
                     shape = MaterialTheme.shapes.large,
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainer
@@ -148,7 +229,7 @@ fun StatsAndSettingsScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("التحديث الهوائي التلقائي", style = MaterialTheme.typography.titleSmall)
                                 Text(
-                                    "عند التفعيل يصبح مسار المستقر إلزامياً، ويتم فحص التحديثات تلقائياً.",
+                                    "عند التفعيل يتم فحص الإصدارات المستقرة تلقائياً.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -229,41 +310,126 @@ fun StatsAndSettingsScreen(
                 }
             }
 
-            if (userPrefs.autoUpdatesEnabled) {
-                item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainer
-                        )
+            // OTA Updates & Version Card
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(
+                            1.dp,
+                            MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                            MaterialTheme.shapes.large
+                        ),
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Column(
-                            modifier = Modifier.padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("حالة التحديثات", style = MaterialTheme.typography.titleMedium)
-                            if (availableVersion != null) {
+                            Text("إصدار التطبيق والتحديثات", style = MaterialTheme.typography.titleMedium)
+                            Surface(
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                shape = RoundedCornerShape(50.dp)
+                            ) {
                                 Text(
-                                    "يتوفر تحديث للإصدار $availableVersion",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            } else {
-                                Text(
-                                    "يتم فحص الإصدارات تلقائياً عند فتح التطبيق وكل 15 دقيقة.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    text = "v${BuildConfig.VERSION_NAME}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                 )
                             }
-                            downloadProgress?.let { (percent, status) ->
-                                Text(status, style = MaterialTheme.typography.bodySmall)
-                                LinearProgressIndicator(
-                                    progress = { percent / 100f },
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                Text("$percent%", style = MaterialTheme.typography.labelSmall)
+                        }
+
+                        if (availableVersion != null) {
+                            Text(
+                                text = "يتوفر تحديث للإصدار $availableVersion",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        } else {
+                            Text(
+                                text = if (manualCheckRequested) {
+                                    "تم بدء الفحص عن التحديثات المتاحة…"
+                                } else {
+                                    "التطبيق محدّث أو بانتظار الفحص الدوري."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        downloadProgress?.let { (percent, status) ->
+                            Text(status, style = MaterialTheme.typography.bodySmall)
+                            LinearProgressIndicator(
+                                progress = { percent / 100f },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Text("$percent%", style = MaterialTheme.typography.labelSmall)
+                        }
+
+                        if (!canInstallPackages) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
+                                shape = MaterialTheme.shapes.medium
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Security,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = "يلزم السماح بتثبيت التحديثات لتطبيق منبه فجر",
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                    }
+                                    OutlinedButton(
+                                        onClick = { AppUpdater.openInstallPermissionSettings(context) },
+                                        modifier = Modifier.testTag("grant_install_permission_button")
+                                    ) {
+                                        Text("منح الإذن")
+                                    }
+                                }
                             }
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                manualCheckRequested = true
+                                onCheckUpdatesNow()
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("check_updates_now_button"),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Refresh,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("فحص التحديثات الآن")
                         }
                     }
                 }
@@ -324,7 +490,13 @@ fun StatsAndSettingsScreen(
                         .format(Date(item.dismissedAtMillis))
 
                     Surface(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(
+                                1.dp,
+                                MaterialTheme.colorScheme.outline.copy(alpha = 0.16f),
+                                MaterialTheme.shapes.medium
+                            ),
                         shape = MaterialTheme.shapes.medium,
                         color = MaterialTheme.colorScheme.surfaceContainer
                     ) {
@@ -374,13 +546,90 @@ fun StatsAndSettingsScreen(
 }
 
 @Composable
+private fun WeeklyWakeBarChart(bars: List<DailyWakeBar>) {
+    val maxCount = (bars.maxOfOrNull { it.count } ?: 1).coerceAtLeast(1)
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+    val barBrush = Brush.verticalGradient(colors = listOf(DawnAmber, SkyCyan))
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(92.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.Bottom
+        ) {
+            bars.forEach { bar ->
+                val ratio = (bar.count.toFloat() / maxCount.toFloat()).coerceIn(0f, 1f)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Bottom
+                ) {
+                    Text(
+                        text = if (bar.count > 0) bar.count.toString() else "",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxWidth(0.56f)
+                            .height(64.dp)
+                    ) {
+                        val corner = CornerRadius(8.dp.toPx(), 8.dp.toPx())
+                        drawRoundRect(
+                            color = trackColor,
+                            topLeft = Offset.Zero,
+                            size = size,
+                            cornerRadius = corner
+                        )
+                        if (bar.count > 0) {
+                            val barHeight = (size.height * ratio).coerceAtLeast(10.dp.toPx())
+                            drawRoundRect(
+                                brush = barBrush,
+                                topLeft = Offset(0f, size.height - barHeight),
+                                size = Size(size.width, barHeight),
+                                cornerRadius = corner
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            bars.forEach { bar ->
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = bar.dayLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun StatBox(
     title: String,
     value: String,
     modifier: Modifier = Modifier
 ) {
     Card(
-        modifier = modifier,
+        modifier = modifier.border(
+            1.dp,
+            MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+            MaterialTheme.shapes.medium
+        ),
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer

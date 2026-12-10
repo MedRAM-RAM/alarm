@@ -1,0 +1,61 @@
+name: Auto Merge to Main
+
+on:
+  push:
+    branches-ignore:
+      - main
+  pull_request:
+    branches:
+      - main
+    types:
+      - opened
+      - synchronize
+      - reopened
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  merge-branches-to-main:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+
+      - name: Configure Git bot
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Merge updates into main
+        run: |
+          git fetch --all --prune
+          if [ "${{ github.event_name }}" = "push" ]; then
+            TARGET_BRANCH="${{ github.ref_name }}"
+            echo "Merging $TARGET_BRANCH into main..."
+            git merge --no-edit -X theirs "origin/$TARGET_BRANCH"
+          else
+            for branch in $(git branch -r | grep -vE 'HEAD|origin/main$' | sed 's/^[ *]*//'); do
+              echo "Merging $branch into main..."
+              git merge --no-edit -X theirs "$branch"
+            done
+          fi
+          git push origin main
+
+  auto-merge-pr:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Merge pull request into main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: gh pr merge "$PR_URL" --merge --auto || gh pr merge "$PR_URL" --merge

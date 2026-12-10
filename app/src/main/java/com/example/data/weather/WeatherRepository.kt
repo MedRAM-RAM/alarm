@@ -8,8 +8,16 @@ import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicLong
+
+data class HourlyWeatherSlot(
+    val epochHourKey: String,
+    val temperatureC: Double,
+    val weatherCode: Int
+)
 
 data class WeatherUiModel(
     val cityName: String,
@@ -17,13 +25,30 @@ data class WeatherUiModel(
     val feelsLikeC: Double,
     val weatherCode: Int,
     val conditionAr: String,
+    val isDay: Boolean = true,
     val highC: Double?,
     val lowC: Double?,
     val windKmh: Double?,
     val humidityPercent: Int?,
+    val hourlySlots: List<HourlyWeatherSlot> = emptyList(),
     val updatedMillis: Long,
     val isFromCache: Boolean = false
-)
+) {
+    fun forecastForTimestamp(triggerMillis: Long): HourlyWeatherSlot? {
+        if (hourlySlots.isEmpty()) return null
+        val cal = Calendar.getInstance().apply {
+            timeInMillis = triggerMillis
+            if (get(Calendar.MINUTE) >= 30) {
+                add(Calendar.HOUR_OF_DAY, 1)
+            }
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val key = SimpleDateFormat("yyyy-MM-dd'T'HH:00", Locale.US).format(cal.time)
+        return hourlySlots.firstOrNull { it.epochHourKey == key }
+    }
+}
 
 data class CityPreset(
     val name: String,
@@ -73,8 +98,6 @@ object WmoWeatherMapper {
 class WeatherRepository(
     private val userPrefsRepo: UserPreferencesRepository
 ) {
-    // Only the newest weather request may update the persistent cache.
-    private val latestWeatherRequestId = AtomicLong(0L)
     private val okHttpClient: OkHttpClient by lazy {
         val logging = HttpLoggingInterceptor().apply {
             level = HttpLoggingInterceptor.Level.BASIC
@@ -108,80 +131,81 @@ class WeatherRepository(
         cityName: String,
         latitude: Double,
         longitude: Double
-    ): Result<WeatherUiModel> {
-        val requestId = latestWeatherRequestId.incrementAndGet()
-        return withContext(Dispatchers.IO) {
-            try {
-                val response = forecastApi.getForecast(
-                    latitude = latitude,
-                    longitude = longitude
-                )
-                val current = response.current
-                    ?: throw IllegalStateException("بيانات الطقس غير متوفرة حالياً")
+    ): Result<WeatherUiModel> = withContext(Dispatchers.IO) {
+        try {
+            val response = forecastApi.getForecast(
+                latitude = latitude,
+                longitude = longitude
+            )
+            val current = response.current
+                ?: throw IllegalStateException("بيانات الطقس غير متوفرة حالياً")
 
-                val high = response.daily?.temperature2mMax?.firstOrNull()
-                val low = response.daily?.temperature2mMin?.firstOrNull()
-                val feelsLike = current.apparentTemperature ?: current.temperature2m
+            val high = response.daily?.temperature2mMax?.firstOrNull()
+            val low = response.daily?.temperature2mMin?.firstOrNull()
+            val feelsLike = current.apparentTemperature ?: current.temperature2m
 
-                // A slow response for a previously selected city must never overwrite
-                // the cache belonging to a newer selection or refresh.
-                if (requestId == latestWeatherRequestId.get()) {
-                    userPrefsRepo.saveCachedWeather(
-                        tempC = current.temperature2m,
-                        feelsLikeC = feelsLike,
-                        weatherCode = current.weatherCode,
-                        highC = high,
-                        lowC = low,
-                        windKmh = current.windSpeed10m,
-                        humidity = current.relativeHumidity2m
-                    )
-                }
-
-                Result.success(
-                    WeatherUiModel(
-                        cityName = cityName,
-                        temperatureC = current.temperature2m,
-                        feelsLikeC = feelsLike,
-                        weatherCode = current.weatherCode,
-                        conditionAr = WmoWeatherMapper.toArabicCondition(current.weatherCode),
-                        highC = high,
-                        lowC = low,
-                        windKmh = current.windSpeed10m,
-                        humidityPercent = current.relativeHumidity2m,
-                        updatedMillis = System.currentTimeMillis(),
-                        isFromCache = false
-                    )
-                )
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Throwable) {
-                Result.failure(error)
+            val times = response.hourly?.time.orEmpty()
+            val temps = response.hourly?.temperature2m.orEmpty()
+            val codes = response.hourly?.weatherCode.orEmpty()
+            val slots = times.indices.mapNotNull { idx ->
+                val t = times.getOrNull(idx) ?: return@mapNotNull null
+                val temp = temps.getOrNull(idx) ?: return@mapNotNull null
+                val code = codes.getOrNull(idx) ?: current.weatherCode
+                HourlyWeatherSlot(epochHourKey = t, temperatureC = temp, weatherCode = code)
             }
+
+            userPrefsRepo.saveCachedWeather(
+                tempC = current.temperature2m,
+                feelsLikeC = feelsLike,
+                weatherCode = current.weatherCode,
+                highC = high,
+                lowC = low,
+                windKmh = current.windSpeed10m,
+                humidity = current.relativeHumidity2m
+            )
+
+            Result.success(
+                WeatherUiModel(
+                    cityName = cityName,
+                    temperatureC = current.temperature2m,
+                    feelsLikeC = feelsLike,
+                    weatherCode = current.weatherCode,
+                    conditionAr = WmoWeatherMapper.toArabicCondition(current.weatherCode),
+                    isDay = (current.isDay ?: 1) == 1,
+                    highC = high,
+                    lowC = low,
+                    windKmh = current.windSpeed10m,
+                    humidityPercent = current.relativeHumidity2m,
+                    hourlySlots = slots,
+                    updatedMillis = System.currentTimeMillis(),
+                    isFromCache = false
+                )
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 
     suspend fun searchCities(query: String): Result<List<CityPreset>> = withContext(Dispatchers.IO) {
         try {
             val trimmed = query.trim()
-            if (trimmed.length < 2) {
-                Result.success(emptyList())
-            } else {
-                val response = geocodingApi.searchCities(query = trimmed)
-                Result.success(
-                    response.results.orEmpty().map { dto ->
-                        CityPreset(
-                            name = dto.name,
-                            country = dto.country.orEmpty(),
-                            latitude = dto.latitude,
-                            longitude = dto.longitude
-                        )
-                    }
+            if (trimmed.length < 2) return@withContext Result.success(emptyList())
+            val response = geocodingApi.searchCities(query = trimmed)
+            val cities = response.results.orEmpty().map { dto ->
+                CityPreset(
+                    name = dto.name,
+                    country = dto.country.orEmpty(),
+                    latitude = dto.latitude,
+                    longitude = dto.longitude
                 )
             }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Throwable) {
-            Result.failure(error)
+            Result.success(cities)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 }

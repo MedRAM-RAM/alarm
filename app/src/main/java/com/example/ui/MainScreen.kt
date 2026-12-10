@@ -66,6 +66,7 @@ import com.example.data.local.AlarmEntity
 import com.example.ui.components.AlarmEditorSheet
 import com.example.ui.components.CityPickerDialog
 import com.example.ui.screens.AlarmsScreen
+import com.example.ui.screens.NightstandScreen
 import com.example.ui.screens.SleepCalculatorScreen
 import com.example.ui.screens.StatsAndSettingsScreen
 import kotlinx.coroutines.launch
@@ -93,12 +94,14 @@ fun MainScreen(viewModel: AlarmViewModel) {
     val weatherState by viewModel.weatherState.collectAsStateWithLifecycle()
     val userPrefs by viewModel.userPrefs.collectAsStateWithLifecycle()
     val wakeHistory by viewModel.wakeHistory.collectAsStateWithLifecycle()
+    val wakeStats by viewModel.wakeStats.collectAsStateWithLifecycle()
     val citySearchResults by viewModel.citySearchResults.collectAsStateWithLifecycle()
     val isSearchingCities by viewModel.isSearchingCities.collectAsStateWithLifecycle()
 
     var showEditorSheet by remember { mutableStateOf(false) }
     var editingAlarm by remember { mutableStateOf<AlarmEntity?>(null) }
     var showCityPicker by remember { mutableStateOf(false) }
+    var showNightstand by remember { mutableStateOf(false) }
     var canScheduleExactAlarms by remember {
         mutableStateOf(
             Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
@@ -282,6 +285,7 @@ fun MainScreen(viewModel: AlarmViewModel) {
                             cityName = userPrefs.cityName,
                             isDarkTheme = userPrefs.isDarkTheme,
                             onToggleTheme = { viewModel.setDarkTheme(!userPrefs.isDarkTheme) },
+                            onOpenNightstand = { showNightstand = true },
                             onRefreshWeather = { viewModel.refreshCurrentWeather() },
                             onOpenCityPicker = { showCityPicker = true },
                             onAddAlarm = {
@@ -305,6 +309,18 @@ fun MainScreen(viewModel: AlarmViewModel) {
                                 viewModel.duplicateAlarm(alarm)
                                 coroutineScope.launch {
                                     snackbarHostState.showSnackbar("تم نسخ المنبه كنسخة متوقفة")
+                                }
+                            },
+                            onSkipNextAlarm = { alarm ->
+                                viewModel.skipNextAlarm(alarm)
+                                coroutineScope.launch {
+                                    snackbarHostState.showSnackbar("تم تخطي التنبيه القادم لهذا المنبه")
+                                }
+                            },
+                            onClearSkipNext = { alarm ->
+                                viewModel.clearSkipNext(alarm)
+                                coroutineScope.launch {
+                                    snackbarHostState.showSnackbar("تم استرجاع موعد التنبيه القادم")
                                 }
                             },
                             onTestAlarm = { alarm ->
@@ -340,12 +356,19 @@ fun MainScreen(viewModel: AlarmViewModel) {
                     composable(ROUTE_STATS) {
                         StatsAndSettingsScreen(
                             wakeHistory = wakeHistory,
+                            wakeStats = wakeStats,
                             userPrefs = userPrefs,
                             onToggleDarkTheme = { viewModel.setDarkTheme(it) },
                             onSelectWordLanguage = { viewModel.setWordLanguage(it) },
                             onClearHistory = { viewModel.clearHistory() },
                             onToggleAutoUpdates = { viewModel.setAutoUpdatesEnabled(it) },
-                            onToggleBetaUpdates = { viewModel.setBetaUpdatesEnabled(it) }
+                            onToggleBetaUpdates = { viewModel.setBetaUpdatesEnabled(it) },
+                            onCheckUpdatesNow = {
+                                viewModel.checkForUpdatesNow()
+                                coroutineScope.launch {
+                                    snackbarHostState.showSnackbar("جارٍ فحص التحديثات المتاحة…")
+                                }
+                            }
                         )
                     }
                 }
@@ -391,6 +414,14 @@ fun MainScreen(viewModel: AlarmViewModel) {
                 }
             },
             onDismiss = { showCityPicker = false }
+        )
+    }
+
+    if (showNightstand) {
+        NightstandScreen(
+            nextAlarm = nextAlarm,
+            weatherState = weatherState,
+            onClose = { showNightstand = false }
         )
     }
 }

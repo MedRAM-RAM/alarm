@@ -89,9 +89,10 @@ class AlarmScheduler(private val context: Context) {
             alarm: AlarmEntity,
             nowMillis: Long = System.currentTimeMillis()
         ): Long {
-            val now = Calendar.getInstance().apply { timeInMillis = nowMillis }
+            val effectiveNow = maxOf(nowMillis, alarm.skippedUntilMillis)
+            val now = Calendar.getInstance().apply { timeInMillis = effectiveNow }
             val candidate = Calendar.getInstance().apply {
-                timeInMillis = nowMillis
+                timeInMillis = effectiveNow
                 set(Calendar.HOUR_OF_DAY, alarm.hour)
                 set(Calendar.MINUTE, alarm.minute)
                 set(Calendar.SECOND, 0)

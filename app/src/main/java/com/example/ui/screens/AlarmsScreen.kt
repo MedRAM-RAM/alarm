@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddAlarm
@@ -26,7 +29,10 @@ import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.outlined.AlarmOff
 import androidx.compose.material3.AssistChip
@@ -44,12 +50,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -63,11 +70,16 @@ import com.example.data.local.AlarmEntity
 import com.example.data.local.DismissMethod
 import com.example.data.local.RepeatDays
 import com.example.ui.AlarmListFilter
-import com.example.ui.filteredBy
 import com.example.ui.NextAlarmInfo
 import com.example.ui.WeatherLoadState
 import com.example.ui.components.TopWeatherWakeupHero
 import com.example.ui.components.dismissMethodIcon
+import com.example.ui.filteredBy
+import com.example.ui.theme.DawnAmber
+import com.example.ui.theme.SkyCyan
+import com.example.ui.theme.SunriseCoral
+import com.example.ui.theme.VioletAccent
+import java.util.Calendar
 
 @Composable
 fun AlarmsScreen(
@@ -77,6 +89,7 @@ fun AlarmsScreen(
     cityName: String,
     isDarkTheme: Boolean,
     onToggleTheme: () -> Unit,
+    onOpenNightstand: () -> Unit,
     onRefreshWeather: () -> Unit,
     onOpenCityPicker: () -> Unit,
     onAddAlarm: () -> Unit,
@@ -84,6 +97,8 @@ fun AlarmsScreen(
     onToggleAlarm: (AlarmEntity, Boolean) -> Unit,
     onToggleAllAlarms: (Boolean) -> Unit,
     onDuplicateAlarm: (AlarmEntity) -> Unit,
+    onSkipNextAlarm: (AlarmEntity) -> Unit,
+    onClearSkipNext: (AlarmEntity) -> Unit,
     onTestAlarm: (AlarmEntity) -> Unit,
     onQuickNap: (Int) -> Unit,
     onQuickCreateTemplate: (Int, Int, String, DismissMethod) -> Unit,
@@ -93,6 +108,7 @@ fun AlarmsScreen(
     val enabledAlarmCount = alarms.count { it.isEnabled }
     val disabledAlarmCount = alarms.size - enabledAlarmCount
     val visibleAlarms = alarms.filteredBy(alarmFilter)
+    val nowMillis = System.currentTimeMillis()
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -125,15 +141,47 @@ fun AlarmsScreen(
                         )
                     }
 
-                    IconButton(
-                        onClick = onToggleTheme,
-                        modifier = Modifier.testTag("toggle_theme_button")
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = if (isDarkTheme) Icons.Filled.LightMode else Icons.Filled.DarkMode,
-                            contentDescription = "تبديل المظهر",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                        ) {
+                            IconButton(
+                                onClick = onOpenNightstand,
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .testTag("open_nightstand_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.NightsStay,
+                                    contentDescription = "وضع الساعة الليلية",
+                                    tint = MaterialTheme.colorScheme.secondary
+                                )
+                            }
+                        }
+
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                        ) {
+                            IconButton(
+                                onClick = onToggleTheme,
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .testTag("toggle_theme_button")
+                            ) {
+                                Icon(
+                                    imageVector = if (isDarkTheme) Icons.Filled.LightMode else Icons.Filled.DarkMode,
+                                    contentDescription = "تبديل المظهر",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -147,11 +195,12 @@ fun AlarmsScreen(
                     onRefreshWeather = onRefreshWeather,
                     onOpenCityPicker = onOpenCityPicker,
                     onTestNextAlarm = { info -> onTestAlarm(info.alarm) },
+                    onSkipNextAlarm = { info -> onSkipNextAlarm(info.alarm) },
                     onAddAlarmClick = onAddAlarm
                 )
             }
 
-            // Quick Power Nap Presets
+            // Quick Power Nap Presets with exact target wake-up time
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
@@ -177,12 +226,20 @@ fun AlarmsScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         listOf(15, 20, 30, 45, 60).forEach { mins ->
+                            val targetCal = Calendar.getInstance().apply {
+                                timeInMillis = AlarmScheduler.computeQuickNapTargetMillis(nowMillis, mins)
+                            }
+                            val (tStr, pStr) = AlarmScheduler.formatTime12Hour(
+                                targetCal.get(Calendar.HOUR_OF_DAY),
+                                targetCal.get(Calendar.MINUTE)
+                            )
                             AssistChip(
                                 onClick = { onQuickNap(mins) },
-                                label = { Text("$mins دقيقة") },
+                                label = { Text("$mins د ($tStr $pStr)") },
                                 colors = AssistChipDefaults.assistChipColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainer
                                 ),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
                                 modifier = Modifier.testTag("quick_nap_$mins")
                             )
                         }
@@ -224,12 +281,29 @@ fun AlarmsScreen(
             if (alarms.isNotEmpty()) {
                 item {
                     Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        FilterChip(selected = alarmFilter == AlarmListFilter.ALL, onClick = { alarmFilter = AlarmListFilter.ALL }, label = { Text("الكل (${alarms.size})") }, modifier = Modifier.testTag("alarm_filter_all"))
-                        FilterChip(selected = alarmFilter == AlarmListFilter.ENABLED, onClick = { alarmFilter = AlarmListFilter.ENABLED }, label = { Text("مفعلة ($enabledAlarmCount)") }, modifier = Modifier.testTag("alarm_filter_enabled"))
-                        FilterChip(selected = alarmFilter == AlarmListFilter.DISABLED, onClick = { alarmFilter = AlarmListFilter.DISABLED }, label = { Text("متوقفة ($disabledAlarmCount)") }, modifier = Modifier.testTag("alarm_filter_disabled"))
+                        FilterChip(
+                            selected = alarmFilter == AlarmListFilter.ALL,
+                            onClick = { alarmFilter = AlarmListFilter.ALL },
+                            label = { Text("الكل (${alarms.size})") },
+                            modifier = Modifier.testTag("alarm_filter_all")
+                        )
+                        FilterChip(
+                            selected = alarmFilter == AlarmListFilter.ENABLED,
+                            onClick = { alarmFilter = AlarmListFilter.ENABLED },
+                            label = { Text("مفعلة ($enabledAlarmCount)") },
+                            modifier = Modifier.testTag("alarm_filter_enabled")
+                        )
+                        FilterChip(
+                            selected = alarmFilter == AlarmListFilter.DISABLED,
+                            onClick = { alarmFilter = AlarmListFilter.DISABLED },
+                            label = { Text("متوقفة ($disabledAlarmCount)") },
+                            modifier = Modifier.testTag("alarm_filter_disabled")
+                        )
                     }
                 }
             }
@@ -243,25 +317,35 @@ fun AlarmsScreen(
                 }
             } else if (visibleAlarms.isEmpty()) {
                 item {
-                    Text(
-                        text = if (alarmFilter == AlarmListFilter.ENABLED) "لا توجد منبهات مفعلة" else "لا توجد منبهات متوقفة",
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
-                        textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    TextButton(onClick = { alarmFilter = AlarmListFilter.ALL }) {
-                        Text("عرض جميع المنبهات")
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = if (alarmFilter == AlarmListFilter.ENABLED) "لا توجد منبهات مفعلة" else "لا توجد منبهات متوقفة",
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        TextButton(onClick = { alarmFilter = AlarmListFilter.ALL }) {
+                            Text("عرض جميع المنبهات")
+                        }
                     }
                 }
             } else {
                 items(visibleAlarms, key = { it.id }) { alarm ->
                     AlarmCard(
                         alarm = alarm,
+                        isSkippedNext = alarm.isEnabled && alarm.isNextOccurrenceSkipped(nowMillis),
                         onClick = { onEditAlarm(alarm) },
                         onToggle = { enabled -> onToggleAlarm(alarm, enabled) },
                         onTest = { onTestAlarm(alarm) },
-                        onDuplicate = { onDuplicateAlarm(alarm) }
+                        onDuplicate = { onDuplicateAlarm(alarm) },
+                        onSkipNext = { onSkipNextAlarm(alarm) },
+                        onClearSkipNext = { onClearSkipNext(alarm) }
                     )
                 }
             }
@@ -272,19 +356,36 @@ fun AlarmsScreen(
 @Composable
 private fun AlarmCard(
     alarm: AlarmEntity,
+    isSkippedNext: Boolean,
     onClick: () -> Unit,
     onToggle: (Boolean) -> Unit,
     onTest: () -> Unit,
-    onDuplicate: () -> Unit
+    onDuplicate: () -> Unit,
+    onSkipNext: () -> Unit,
+    onClearSkipNext: () -> Unit
 ) {
     val (timeStr, periodStr) = AlarmScheduler.formatTime12Hour(alarm.hour, alarm.minute)
     val method = alarm.getDismissMethodEnum()
     val cardAlpha = if (alarm.isEnabled) 1f else 0.65f
+    val borderColor = if (alarm.isEnabled) {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+    } else {
+        MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)
+    }
+
+    val methodTint: Color = when (method) {
+        DismissMethod.WORD -> DawnAmber
+        DismissMethod.PATTERN -> SkyCyan
+        DismissMethod.MATH -> VioletAccent
+        DismissMethod.TAP -> SunriseCoral
+        DismissMethod.SLIDE -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .alpha(cardAlpha)
+            .border(1.dp, borderColor, MaterialTheme.shapes.large)
             .clip(MaterialTheme.shapes.large)
             .clickable(onClick = onClick)
             .testTag("alarm_card_${alarm.id}"),
@@ -296,7 +397,7 @@ private fun AlarmCard(
                 MaterialTheme.colorScheme.surface
             }
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (alarm.isEnabled) 3.dp else 0.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = if (alarm.isEnabled) 4.dp else 0.dp)
     ) {
         Column(
             modifier = Modifier
@@ -313,7 +414,7 @@ private fun AlarmCard(
                         Text(
                             text = timeStr,
                             style = MaterialTheme.typography.displaySmall.copy(
-                                fontSize = 36.sp,
+                                fontSize = 38.sp,
                                 fontWeight = FontWeight.Bold
                             ),
                             color = MaterialTheme.colorScheme.onSurface
@@ -323,7 +424,7 @@ private fun AlarmCard(
                             text = periodStr,
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(bottom = 5.dp)
+                            modifier = Modifier.padding(bottom = 6.dp)
                         )
                     }
 
@@ -343,7 +444,11 @@ private fun AlarmCard(
                         onClick = onDuplicate,
                         modifier = Modifier.testTag("duplicate_alarm_${alarm.id}")
                     ) {
-                        Icon(Icons.Filled.ContentCopy, contentDescription = "نسخ المنبه", tint = MaterialTheme.colorScheme.primary)
+                        Icon(
+                            Icons.Filled.ContentCopy,
+                            contentDescription = "نسخ المنبه",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
                     }
                     IconButton(
                         onClick = onTest,
@@ -366,13 +471,16 @@ private fun AlarmCard(
             Spacer(modifier = Modifier.height(10.dp))
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
-                    shape = RoundedCornerShape(50.dp)
+                    color = methodTint.copy(alpha = 0.16f),
+                    shape = RoundedCornerShape(50.dp),
+                    border = BorderStroke(1.dp, methodTint.copy(alpha = 0.35f))
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -381,14 +489,14 @@ private fun AlarmCard(
                         Icon(
                             imageVector = dismissMethodIcon(method),
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            tint = methodTint,
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(
                             text = method.titleAr,
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
@@ -403,6 +511,64 @@ private fun AlarmCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
+                }
+
+                if (alarm.isEnabled && alarm.repeatDaysBitmask != 0) {
+                    if (isSkippedNext) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.tertiaryContainer,
+                            shape = RoundedCornerShape(50.dp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50.dp))
+                                .clickable(onClick = onClearSkipNext)
+                                .testTag("clear_skip_${alarm.id}")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Replay,
+                                    contentDescription = "إلغاء التخطي",
+                                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "تم تخطي القادم • تراجع",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                                )
+                            }
+                        }
+                    } else {
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                            shape = RoundedCornerShape(50.dp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50.dp))
+                                .clickable(onClick = onSkipNext)
+                                .testTag("skip_next_${alarm.id}")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.SkipNext,
+                                    contentDescription = "تخطي المرة القادمة",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text(
+                                    text = "تخطي القادم",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
                 }
 
                 if (alarm.gradualVolume) {
@@ -424,7 +590,13 @@ private fun EmptyAlarmsCard(
     onQuickCreateTemplate: (Int, Int, String, DismissMethod) -> Unit
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(
+                1.dp,
+                MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                MaterialTheme.shapes.large
+            ),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
