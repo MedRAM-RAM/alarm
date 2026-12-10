@@ -83,6 +83,7 @@ class AlarmRingingActivity : ComponentActivity() {
                         },
                         cityName = prefs.cityName,
                         isTestMode = isTest,
+                        snoozeCount = snoozeCount,
                         onDismissCompleted = {
                             val durationSec = ((System.currentTimeMillis() - startMillis) / 1000L).toInt()
                                 .coerceAtLeast(1)
@@ -99,7 +100,7 @@ class AlarmRingingActivity : ComponentActivity() {
                                     if (activeAlarm.repeatDaysBitmask == 0) {
                                         app.container.alarmRepository.toggleAlarm(activeAlarm, false)
                                     } else {
-                                        app.container.alarmScheduler.scheduleAlarm(activeAlarm)
+                                        app.container.alarmRepository.clearSkipNext(activeAlarm)
                                     }
                                 }
                                 stopRingingService()

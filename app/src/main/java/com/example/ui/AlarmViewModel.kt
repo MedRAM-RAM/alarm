@@ -17,6 +17,7 @@ import com.example.alarm.AlarmScheduler
 import com.example.data.local.AlarmEntity
 import com.example.data.local.AlarmRepository
 import com.example.data.local.DismissMethod
+import com.example.data.local.RepeatDays
 import com.example.data.local.UserPreferencesRepository
 import com.example.data.local.UserPrefsState
 import com.example.data.local.WakeHistoryEntity
@@ -57,6 +58,73 @@ sealed interface WeatherLoadState {
     data class Error(val message: String, val fallback: WeatherUiModel? = null) : WeatherLoadState
 }
 
+data class DailyWakeBar(
+    val dayLabel: String,
+    val count: Int
+)
+
+data class WakeStatsUiModel(
+    val totalWakeups: Int = 0,
+    val avgSolveSeconds: Int = 0,
+    val zeroSnoozeCount: Int = 0,
+    val currentStreakDays: Int = 0,
+    val last7Days: List<DailyWakeBar> = emptyList()
+)
+
+fun computeWakeStats(
+    history: List<WakeHistoryEntity>,
+    totalCount: Int,
+    avgSeconds: Double?,
+    zeroSnoozeCount: Int,
+    nowMillis: Long = System.currentTimeMillis()
+): WakeStatsUiModel {
+    val dayCounts = mutableMapOf<Long, Int>()
+    val cal = Calendar.getInstance()
+    history.forEach { entry ->
+        cal.timeInMillis = entry.dismissedAtMillis
+        cal.set(Calendar.HOUR_OF_DAY, 0)
+        cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+        val dayEpoch = cal.timeInMillis
+        dayCounts[dayEpoch] = (dayCounts[dayEpoch] ?: 0) + 1
+    }
+
+    cal.timeInMillis = nowMillis
+    cal.set(Calendar.HOUR_OF_DAY, 0)
+    cal.set(Calendar.MINUTE, 0)
+    cal.set(Calendar.SECOND, 0)
+    cal.set(Calendar.MILLISECOND, 0)
+    val todayStart = cal.timeInMillis
+    val oneDayMillis = 24 * 60 * 60 * 1000L
+
+    // Compute consecutive wake-up streak ending today (or yesterday if not yet woken today)
+    var streak = 0
+    var cursor = if (dayCounts.containsKey(todayStart)) todayStart else todayStart - oneDayMillis
+    while (dayCounts.containsKey(cursor)) {
+        streak += 1
+        cursor -= oneDayMillis
+    }
+
+    // Build last 7 days histogram from oldest to today
+    val bars = (6 downTo 0).map { daysAgo ->
+        cal.timeInMillis = todayStart
+        cal.add(Calendar.DAY_OF_YEAR, -daysAgo)
+        val dayStart = cal.timeInMillis
+        val dayOfWeek = cal.get(Calendar.DAY_OF_WEEK)
+        val label = RepeatDays.dayNamesShortAr.firstOrNull { it.first == dayOfWeek }?.second ?: ""
+        DailyWakeBar(dayLabel = label, count = dayCounts[dayStart] ?: 0)
+    }
+
+    return WakeStatsUiModel(
+        totalWakeups = totalCount,
+        avgSolveSeconds = avgSeconds?.toInt() ?: 0,
+        zeroSnoozeCount = zeroSnoozeCount,
+        currentStreakDays = streak,
+        last7Days = bars
+    )
+}
+
 class AlarmViewModel(
     application: Application,
     private val alarmRepository: AlarmRepository,
@@ -72,6 +140,20 @@ class AlarmViewModel(
 
     val wakeHistory: StateFlow<List<WakeHistoryEntity>> = alarmRepository.recentWakeHistory
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val wakeStats: StateFlow<WakeStatsUiModel> = combine(
+        alarmRepository.allWakeHistory,
+        alarmRepository.totalWakeupsCount,
+        alarmRepository.averageChallengeSeconds,
+        alarmRepository.zeroSnoozeCount
+    ) { allHistory, totalCount, avgSeconds, zeroSnooze ->
+        computeWakeStats(
+            history = allHistory,
+            totalCount = totalCount,
+            avgSeconds = avgSeconds,
+            zeroSnoozeCount = zeroSnooze
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), WakeStatsUiModel())
 
     private val _nowMillis = MutableStateFlow(System.currentTimeMillis())
 
@@ -159,6 +241,10 @@ class AlarmViewModel(
             userPrefsRepo.setBetaUpdatesEnabled(enabled)
             if (userPrefs.value.autoUpdatesEnabled) AppUpdater.schedule(getApplication())
         }
+    }
+
+    fun checkForUpdatesNow() {
+        AppUpdater.checkNow(getApplication())
     }
 
     fun refreshCurrentWeather() {
@@ -271,6 +357,20 @@ class AlarmViewModel(
     fun toggleAlarm(alarm: AlarmEntity, enabled: Boolean) {
         viewModelScope.launch {
             alarmRepository.toggleAlarm(alarm, enabled)
+            _nowMillis.value = System.currentTimeMillis()
+        }
+    }
+
+    fun skipNextAlarm(alarm: AlarmEntity) {
+        viewModelScope.launch {
+            alarmRepository.skipNextOccurrence(alarm)
+            _nowMillis.value = System.currentTimeMillis()
+        }
+    }
+
+    fun clearSkipNext(alarm: AlarmEntity) {
+        viewModelScope.launch {
+            alarmRepository.clearSkipNext(alarm)
             _nowMillis.value = System.currentTimeMillis()
         }
     }

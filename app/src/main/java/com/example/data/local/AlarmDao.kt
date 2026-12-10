@@ -37,8 +37,23 @@ interface AlarmDao {
     @Query("UPDATE alarms SET isEnabled = :enabled")
     suspend fun setAllAlarmsEnabled(enabled: Boolean)
 
+    @Query("UPDATE alarms SET skippedUntilMillis = :skippedUntilMillis WHERE id = :id")
+    suspend fun setSkippedUntil(id: Long, skippedUntilMillis: Long)
+
     @Query("SELECT * FROM wake_history ORDER BY dismissedAtMillis DESC LIMIT 50")
     fun getRecentWakeHistory(): Flow<List<WakeHistoryEntity>>
+
+    @Query("SELECT * FROM wake_history ORDER BY dismissedAtMillis DESC")
+    fun getAllWakeHistory(): Flow<List<WakeHistoryEntity>>
+
+    @Query("SELECT COUNT(*) FROM wake_history")
+    fun getTotalWakeupsCount(): Flow<Int>
+
+    @Query("SELECT AVG(challengeDurationSeconds) FROM wake_history")
+    fun getAverageChallengeSeconds(): Flow<Double?>
+
+    @Query("SELECT COUNT(*) FROM wake_history WHERE snoozeCount = 0")
+    fun getZeroSnoozeCount(): Flow<Int>
 
     @Insert
     suspend fun insertWakeHistory(entry: WakeHistoryEntity)

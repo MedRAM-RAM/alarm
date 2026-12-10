@@ -103,6 +103,7 @@ fun AlarmRingingScreen(
     cachedCondition: String?,
     cityName: String,
     isTestMode: Boolean,
+    snoozeCount: Int = 0,
     onDismissCompleted: () -> Unit,
     onSnooze: () -> Unit
 ) {
@@ -124,8 +125,8 @@ fun AlarmRingingScreen(
 
     val pulseTransition = rememberInfiniteTransition(label = "ring_pulse")
     val pulseScale by pulseTransition.animateFloat(
-        initialValue = 0.96f,
-        targetValue = 1.06f,
+        initialValue = 0.94f,
+        targetValue = 1.08f,
         animationSpec = infiniteRepeatable(
             animation = tween(900),
             repeatMode = RepeatMode.Reverse
@@ -137,9 +138,17 @@ fun AlarmRingingScreen(
         colors = listOf(
             MaterialTheme.colorScheme.background,
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
+            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.22f),
             MaterialTheme.colorScheme.background
         )
     )
+
+    val remainingSnoozes = if (alarm.maxSnoozes == 0) {
+        Int.MAX_VALUE
+    } else {
+        (alarm.maxSnoozes - snoozeCount).coerceAtLeast(0)
+    }
+    val canSnooze = isTestMode || alarm.maxSnoozes == 0 || remainingSnoozes > 0
 
     Box(
         modifier = Modifier
@@ -172,25 +181,37 @@ fun AlarmRingingScreen(
                 Spacer(modifier = Modifier.height(10.dp))
             }
 
-            // Pulsing Alarm Icon + Clock
+            // Pulsing Aurora Halo + Alarm Icon
             Box(
-                modifier = Modifier
-                    .size(64.dp)
-                    .scale(pulseScale)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
-                    .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape),
+                modifier = Modifier.size(88.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Alarm,
-                    contentDescription = "المنبه يرن",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(34.dp)
+                Box(
+                    modifier = Modifier
+                        .size(86.dp)
+                        .scale(pulseScale)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                        .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f), CircleShape)
                 )
+                Box(
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
+                        .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Alarm,
+                        contentDescription = "المنبه يرن",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(32.dp)
+                    )
+                }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             Row(
                 verticalAlignment = Alignment.Bottom,
@@ -198,7 +219,7 @@ fun AlarmRingingScreen(
             ) {
                 Text(
                     text = timeStr,
-                    style = MaterialTheme.typography.displayLarge.copy(fontSize = 60.sp),
+                    style = MaterialTheme.typography.displayLarge.copy(fontSize = 62.sp),
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Spacer(modifier = Modifier.width(6.dp))
@@ -221,7 +242,12 @@ fun AlarmRingingScreen(
                 Spacer(modifier = Modifier.height(8.dp))
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                    shape = RoundedCornerShape(50.dp)
+                    shape = RoundedCornerShape(50.dp),
+                    modifier = Modifier.border(
+                        1.dp,
+                        MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                        RoundedCornerShape(50.dp)
+                    )
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
@@ -245,14 +271,25 @@ fun AlarmRingingScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Active Challenge Card
+            // Active Challenge Glass Card
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(
+                        1.dp,
+                        Brush.linearGradient(
+                            colors = listOf(
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f)
+                            )
+                        ),
+                        MaterialTheme.shapes.large
+                    ),
                 shape = MaterialTheme.shapes.large,
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
                 ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
             ) {
                 Column(
                     modifier = Modifier
@@ -292,6 +329,7 @@ fun AlarmRingingScreen(
 
             OutlinedButton(
                 onClick = onSnooze,
+                enabled = canSnooze,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(54.dp)
@@ -305,7 +343,12 @@ fun AlarmRingingScreen(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = if (isTestMode) "إغلاق التجربة" else "غفوة (${alarm.snoozeMinutes} دقائق)",
+                    text = when {
+                        isTestMode -> "إغلاق التجربة"
+                        !canSnooze -> "انتهت مرات الغفوة (${alarm.maxSnoozes}) — أكمِل التحدي"
+                        alarm.maxSnoozes == 0 -> "غفوة (${alarm.snoozeMinutes} دقائق)"
+                        else -> "غفوة (${alarm.snoozeMinutes} د • متبقي $remainingSnoozes)"
+                    },
                     style = MaterialTheme.typography.titleSmall
                 )
             }

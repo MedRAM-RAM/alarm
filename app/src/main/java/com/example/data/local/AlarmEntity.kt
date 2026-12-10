@@ -16,6 +16,8 @@ data class AlarmEntity(
     val patternMode: String = PatternMode.RANDOM_TRACE.name,
     val customPattern: String = "0,1,2,4,6",
     val snoozeMinutes: Int = 10,
+    val maxSnoozes: Int = 3, // 0 means unlimited
+    val skippedUntilMillis: Long = 0L,
     val vibrate: Boolean = true,
     val gradualVolume: Boolean = true,
     val soundPreset: String = SoundPreset.DEFAULT_ALARM.name,
@@ -36,6 +38,9 @@ data class AlarmEntity(
     fun getCustomPatternList(): List<Int> =
         customPattern.split(",").mapNotNull { it.trim().toIntOrNull() }.filter { it in 0..8 }.distinct().take(9)
 
+    fun isNextOccurrenceSkipped(nowMillis: Long = System.currentTimeMillis()): Boolean =
+        repeatDaysBitmask != 0 && skippedUntilMillis > nowMillis
+
     /**
      * Sanitizes values at the persistence boundary so malformed or legacy data
      * cannot create invalid alarm times or challenge settings.
@@ -55,6 +60,8 @@ data class AlarmEntity(
             patternMode = getPatternModeEnum().name,
             customPattern = safePattern,
             snoozeMinutes = snoozeMinutes.coerceIn(1, 60),
+            maxSnoozes = maxSnoozes.coerceIn(0, 10),
+            skippedUntilMillis = skippedUntilMillis.coerceAtLeast(0L),
             soundPreset = getSoundPresetEnum().name
         )
     }

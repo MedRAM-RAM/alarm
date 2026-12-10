@@ -9,6 +9,10 @@ class AlarmRepository(
 ) {
     val allAlarms: Flow<List<AlarmEntity>> = alarmDao.getAllAlarms()
     val recentWakeHistory: Flow<List<WakeHistoryEntity>> = alarmDao.getRecentWakeHistory()
+    val allWakeHistory: Flow<List<WakeHistoryEntity>> = alarmDao.getAllWakeHistory()
+    val totalWakeupsCount: Flow<Int> = alarmDao.getTotalWakeupsCount()
+    val averageChallengeSeconds: Flow<Double?> = alarmDao.getAverageChallengeSeconds()
+    val zeroSnoozeCount: Flow<Int> = alarmDao.getZeroSnoozeCount()
 
     suspend fun getAlarmById(id: Long): AlarmEntity? = alarmDao.getAlarmById(id)
 
@@ -26,9 +30,27 @@ class AlarmRepository(
     }
 
     suspend fun toggleAlarm(alarm: AlarmEntity, enabled: Boolean) {
+        val clearedSkip = if (!enabled) 0L else alarm.skippedUntilMillis
         alarmDao.setAlarmEnabled(alarm.id, enabled)
-        val updated = alarm.copy(isEnabled = enabled)
+        if (!enabled) {
+            alarmDao.setSkippedUntil(alarm.id, 0L)
+        }
+        val updated = alarm.copy(isEnabled = enabled, skippedUntilMillis = clearedSkip)
         scheduler.scheduleAlarm(updated)
+    }
+
+    suspend fun skipNextOccurrence(alarm: AlarmEntity) {
+        if (alarm.repeatDaysBitmask == 0 || !alarm.isEnabled) return
+        val baseAlarm = alarm.copy(skippedUntilMillis = 0L)
+        val nextUnSkipped = AlarmScheduler.computeNextTriggerMillis(baseAlarm)
+        val skipUntil = nextUnSkipped + 60_000L
+        alarmDao.setSkippedUntil(alarm.id, skipUntil)
+        scheduler.scheduleAlarm(alarm.copy(skippedUntilMillis = skipUntil))
+    }
+
+    suspend fun clearSkipNext(alarm: AlarmEntity) {
+        alarmDao.setSkippedUntil(alarm.id, 0L)
+        scheduler.scheduleAlarm(alarm.copy(skippedUntilMillis = 0L))
     }
 
     suspend fun setAllAlarmsEnabled(enabled: Boolean) {

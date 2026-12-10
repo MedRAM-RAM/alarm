@@ -8,9 +8,15 @@ import com.example.data.local.RepeatDays
 import com.example.data.local.WordDifficulty
 import com.example.data.local.PatternMode
 import com.example.data.local.SoundPreset
+import com.example.data.local.WakeHistoryEntity
+import com.example.data.weather.HourlyWeatherSlot
+import com.example.data.weather.WeatherUiModel
 import com.example.ui.AlarmListFilter
+import com.example.ui.computeWakeStats
 import com.example.ui.filteredBy
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Calendar
@@ -374,6 +380,106 @@ class ExampleUnitTest {
         ).normalizedForStorage()
 
         assertEquals("0,2,4,6,8", normalized.customPattern)
+    }
+
+    @Test
+    fun nextTriggerMillis_respectsSkippedUntilForRepeatingAlarm() {
+        val now = Calendar.getInstance().apply {
+            set(2026, Calendar.MAY, 10, 5, 0, 0) // Sunday 05:00
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+        val todayTrigger = Calendar.getInstance().apply {
+            set(2026, Calendar.MAY, 10, 6, 30, 0) // Sunday 06:30
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+        val alarm = AlarmEntity(
+            hour = 6,
+            minute = 30,
+            repeatDaysBitmask = 0b1111111,
+            skippedUntilMillis = todayTrigger + 60_000L
+        )
+        assertTrue(alarm.isNextOccurrenceSkipped(now))
+        assertFalse(alarm.isNextOccurrenceSkipped(todayTrigger + 120_000L))
+
+        val scheduledCal = Calendar.getInstance().apply {
+            timeInMillis = AlarmScheduler.computeNextTriggerMillis(alarm, now)
+        }
+        assertEquals(11, scheduledCal.get(Calendar.DAY_OF_MONTH))
+        assertEquals(6, scheduledCal.get(Calendar.HOUR_OF_DAY))
+        assertEquals(30, scheduledCal.get(Calendar.MINUTE))
+    }
+
+    @Test
+    fun alarmNormalization_clampsMaxSnoozesAndSkippedTimestamp() {
+        val low = AlarmEntity(hour = 6, minute = 0, maxSnoozes = -2, skippedUntilMillis = -500L).normalizedForStorage()
+        val high = AlarmEntity(hour = 6, minute = 0, maxSnoozes = 99).normalizedForStorage()
+
+        assertEquals(0, low.maxSnoozes)
+        assertEquals(0L, low.skippedUntilMillis)
+        assertEquals(10, high.maxSnoozes)
+    }
+
+    @Test
+    fun weatherForecastForTimestamp_roundsHalfHourAndReturnsMatchingSlot() {
+        val weather = WeatherUiModel(
+            cityName = "الرياض",
+            temperatureC = 25.0,
+            feelsLikeC = 25.0,
+            weatherCode = 0,
+            conditionAr = "سماء صافية",
+            highC = 30.0,
+            lowC = 18.0,
+            windKmh = 10.0,
+            humidityPercent = 30,
+            hourlySlots = listOf(
+                HourlyWeatherSlot("2026-05-11T06:00", 19.5, 1),
+                HourlyWeatherSlot("2026-05-11T07:00", 21.0, 0)
+            ),
+            updatedMillis = 0L
+        )
+
+        val triggerAt0630 = Calendar.getInstance().apply {
+            set(2026, Calendar.MAY, 11, 6, 30, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val matched = weather.forecastForTimestamp(triggerAt0630)
+        assertEquals(21.0, matched?.temperatureC ?: -1.0, 0.01)
+
+        val missingDay = Calendar.getInstance().apply {
+            set(2026, Calendar.MAY, 15, 6, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        assertNull(weather.forecastForTimestamp(missingDay))
+    }
+
+    @Test
+    fun computeWakeStats_calculatesStreakAndLast7Days() {
+        val dayMs = 24 * 60 * 60 * 1000L
+        val todayNoon = Calendar.getInstance().apply {
+            set(2026, Calendar.MAY, 15, 12, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+        val history = listOf(
+            WakeHistoryEntity(1, "فجر", "WORD", todayNoon, 0, 12),
+            WakeHistoryEntity(2, "عمل", "PATTERN", todayNoon - dayMs, 1, 18),
+            WakeHistoryEntity(3, "فجر", "WORD", todayNoon - 2 * dayMs, 0, 10),
+            WakeHistoryEntity(4, "قديم", "SLIDE", todayNoon - 4 * dayMs, 0, 8)
+        )
+        val stats = computeWakeStats(
+            history = history,
+            totalCount = 4,
+            avgSeconds = 12.0,
+            zeroSnoozeCount = 3,
+            nowMillis = todayNoon
+        )
+        assertEquals(3, stats.currentStreakDays)
+        assertEquals(7, stats.last7Days.size)
+        assertEquals(1, stats.last7Days.last().count)
+        assertEquals(4, stats.totalWakeups)
+        assertEquals(3, stats.zeroSnoozeCount)
     }
 
 }

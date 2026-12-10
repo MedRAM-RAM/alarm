@@ -31,8 +31,10 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Pattern
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.SwipeRight
 import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -48,20 +50,24 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alarm.AlarmScheduler
+import com.example.alarm.AlarmTonePlayer
 import com.example.data.local.AlarmEntity
 import com.example.data.local.DismissMethod
 import com.example.data.local.PatternMode
@@ -78,6 +84,15 @@ fun AlarmEditorSheet(
     onDelete: ((AlarmEntity) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val tonePlayer = remember(context) { AlarmTonePlayer(context) }
+    var isPreviewingTone by remember { mutableStateOf(false) }
+
+    DisposableEffect(Unit) {
+        onDispose { tonePlayer.stopPreview() }
+    }
+
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var hour by remember(existingAlarm) { mutableIntStateOf(existingAlarm?.hour ?: 6) }
@@ -101,6 +116,9 @@ fun AlarmEditorSheet(
     var snoozeMinutes by remember(existingAlarm) {
         mutableIntStateOf(existingAlarm?.snoozeMinutes ?: 10)
     }
+    var maxSnoozes by remember(existingAlarm) {
+        mutableIntStateOf(existingAlarm?.maxSnoozes ?: 3)
+    }
     var vibrate by remember(existingAlarm) { mutableStateOf(existingAlarm?.vibrate ?: true) }
     var gradualVolume by remember(existingAlarm) {
         mutableStateOf(existingAlarm?.gradualVolume ?: true)
@@ -110,7 +128,10 @@ fun AlarmEditorSheet(
     }
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            tonePlayer.stopPreview()
+            onDismiss()
+        },
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface
     ) {
@@ -262,6 +283,26 @@ fun AlarmEditorSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val quickMasks = listOf(
+                        0 to "مرة واحدة",
+                        0b1111111 to "يومياً",
+                        ((1 shl 0) or (1 shl 1) or (1 shl 2) or (1 shl 3) or (1 shl 4)) to "أيام العمل",
+                        ((1 shl 5) or (1 shl 6)) to "نهاية الأسبوع"
+                    )
+                    quickMasks.forEach { (mask, title) ->
+                        FilterChip(
+                            selected = repeatMask == mask,
+                            onClick = { repeatMask = mask },
+                            label = { Text(title) }
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     RepeatDays.dayNamesShortAr.forEach { (calDay, shortName) ->
@@ -404,11 +445,44 @@ fun AlarmEditorSheet(
             }
 
             // Sound & Snooze options
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "نغمة التنبيه والغفوة",
-                    style = MaterialTheme.typography.titleSmall
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "نغمة التنبيه والغفوة",
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            if (isPreviewingTone) {
+                                tonePlayer.stopPreview()
+                                isPreviewingTone = false
+                            } else {
+                                isPreviewingTone = true
+                                tonePlayer.playPreview(soundPreset, coroutineScope) {
+                                    isPreviewingTone = false
+                                }
+                            }
+                        },
+                        shape = RoundedCornerShape(50.dp),
+                        modifier = Modifier.testTag("preview_sound_button")
+                    ) {
+                        Icon(
+                            imageVector = if (isPreviewingTone) Icons.Filled.Stop else Icons.Filled.VolumeUp,
+                            contentDescription = if (isPreviewingTone) "إيقاف المعاينة" else "معاينة النغمة",
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (isPreviewingTone) "إيقاف المعاينة" else "معاينة النغمة",
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
+
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -418,14 +492,23 @@ fun AlarmEditorSheet(
                     SoundPreset.entries.forEach { preset ->
                         FilterChip(
                             selected = soundPreset == preset,
-                            onClick = { soundPreset = preset },
+                            onClick = {
+                                soundPreset = preset
+                                if (isPreviewingTone) {
+                                    tonePlayer.playPreview(preset, coroutineScope) {
+                                        isPreviewingTone = false
+                                    }
+                                }
+                            },
                             label = { Text(preset.titleAr) }
                         )
                     }
                 }
 
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -439,6 +522,27 @@ fun AlarmEditorSheet(
                             onClick = { snoozeMinutes = mins },
                             label = { Text("$mins د") },
                             modifier = Modifier.testTag("snooze_preset_$mins")
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "حد الغفوات:",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    listOf(1, 2, 3, 5, 0).forEach { limit ->
+                        FilterChip(
+                            selected = maxSnoozes == limit,
+                            onClick = { maxSnoozes = limit },
+                            label = { Text(if (limit == 0) "بلا حد" else "$limit مرات") },
+                            modifier = Modifier.testTag("max_snoozes_$limit")
                         )
                     }
                 }
@@ -478,7 +582,10 @@ fun AlarmEditorSheet(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 OutlinedButton(
-                    onClick = onDismiss,
+                    onClick = {
+                        tonePlayer.stopPreview()
+                        onDismiss()
+                    },
                     modifier = Modifier
                         .weight(1f)
                         .height(52.dp),
@@ -489,6 +596,11 @@ fun AlarmEditorSheet(
 
                 Button(
                     onClick = {
+                        tonePlayer.stopPreview()
+                        val scheduleChanged = existingAlarm == null ||
+                            existingAlarm.hour != hour ||
+                            existingAlarm.minute != minute ||
+                            existingAlarm.repeatDaysBitmask != repeatMask
                         val entity = (existingAlarm ?: AlarmEntity(hour = hour, minute = minute)).copy(
                             hour = hour,
                             minute = minute,
@@ -500,6 +612,8 @@ fun AlarmEditorSheet(
                             patternMode = patternMode.name,
                             customPattern = customPattern.joinToString(","),
                             snoozeMinutes = snoozeMinutes,
+                            maxSnoozes = maxSnoozes,
+                            skippedUntilMillis = if (scheduleChanged) 0L else existingAlarm.skippedUntilMillis,
                             vibrate = vibrate,
                             gradualVolume = gradualVolume,
                             soundPreset = soundPreset.name

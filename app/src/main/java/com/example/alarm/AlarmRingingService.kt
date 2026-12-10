@@ -201,8 +201,9 @@ class AlarmRingingService : Service() {
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
 
+        var startedMedia = false
         if (uri != null) {
-            runCatching {
+            startedMedia = runCatching {
                 val player = MediaPlayer().apply {
                     setAudioAttributes(
                         AudioAttributes.Builder()
@@ -231,6 +232,15 @@ class AlarmRingingService : Service() {
                     player.start()
                 }
                 mediaPlayer = player
+                true
+            }.getOrDefault(false)
+        }
+
+        if (!startedMedia) {
+            volumeRampJob = serviceScope.launch {
+                val fallbackPlayer = AlarmTonePlayer(this@AlarmRingingService)
+                fallbackPlayer.playSynthesizedPreset(soundPreset, durationMillis = 120_000L)
+                fallbackPlayer.stopPreview()
             }
         }
 
