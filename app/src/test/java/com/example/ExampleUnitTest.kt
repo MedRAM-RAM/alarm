@@ -5,6 +5,9 @@ import com.example.alarm.AlarmScheduler
 import com.example.data.local.AlarmEntity
 import com.example.data.local.RepeatDays
 import com.example.data.local.WordDifficulty
+import com.example.data.local.SoundPreset
+import com.example.ui.AlarmListFilter
+import com.example.ui.filteredBy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -147,4 +150,155 @@ class ExampleUnitTest {
         assertEquals("يومياً", RepeatDays.formatDaysSummary(0b1111111))
         assertEquals("مرة واحدة", RepeatDays.formatDaysSummary(0))
     }
+
+    @Test
+    fun alarmFilter_allReturnsEveryAlarm() {
+        val alarms = listOf(
+            AlarmEntity(id = 1, hour = 6, minute = 0, isEnabled = true),
+            AlarmEntity(id = 2, hour = 7, minute = 0, isEnabled = false)
+        )
+        assertEquals(alarms, alarms.filteredBy(AlarmListFilter.ALL))
+    }
+
+    @Test
+    fun alarmFilter_enabledReturnsOnlyEnabledAlarms() {
+        val alarms = listOf(
+            AlarmEntity(id = 1, hour = 6, minute = 0, isEnabled = true),
+            AlarmEntity(id = 2, hour = 7, minute = 0, isEnabled = false),
+            AlarmEntity(id = 3, hour = 8, minute = 0, isEnabled = true)
+        )
+        assertEquals(listOf(alarms[0], alarms[2]), alarms.filteredBy(AlarmListFilter.ENABLED))
+    }
+
+    @Test
+    fun alarmFilter_disabledReturnsOnlyDisabledAlarms() {
+        val alarms = listOf(
+            AlarmEntity(id = 1, hour = 6, minute = 0, isEnabled = true),
+            AlarmEntity(id = 2, hour = 7, minute = 0, isEnabled = false)
+        )
+        assertEquals(listOf(alarms[1]), alarms.filteredBy(AlarmListFilter.DISABLED))
+    }
+
+    @Test
+    fun alarmFilter_emptyInputRemainsEmptyForEveryMode() {
+        AlarmListFilter.entries.forEach { filter ->
+            assertTrue(emptyList<AlarmEntity>().filteredBy(filter).isEmpty())
+        }
+    }
+
+    @Test
+    fun customPattern_ignoresInvalidAndDuplicateNodes() {
+        val alarm = AlarmEntity(
+            hour = 6,
+            minute = 0,
+            customPattern = "0, 1, 1, 12, -1, bad, 8"
+        )
+        assertEquals(listOf(0, 1, 8), alarm.getCustomPatternList())
+    }
+
+    @Test
+    fun invalidDismissMethodFallsBackToWordChallenge() {
+        val alarm = AlarmEntity(hour = 6, minute = 0, dismissMethod = "UNKNOWN_METHOD")
+        assertEquals(com.example.data.local.DismissMethod.WORD, alarm.getDismissMethodEnum())
+    }
+
+    @Test
+    fun invalidSoundPresetFallsBackToDefaultAlarm() {
+        val alarm = AlarmEntity(hour = 6, minute = 0, soundPreset = "UNKNOWN_SOUND")
+        assertEquals(SoundPreset.DEFAULT_ALARM, alarm.getSoundPresetEnum())
+    }
+
+    @Test
+    fun repeatDaysToggleCanSelectAndDeselectSameDay() {
+        val initiallyEmpty = 0
+        val selectedSunday = RepeatDays.toggleDay(initiallyEmpty, Calendar.SUNDAY)
+        assertTrue(RepeatDays.isDaySelected(selectedSunday, Calendar.SUNDAY))
+        assertEquals(initiallyEmpty, RepeatDays.toggleDay(selectedSunday, Calendar.SUNDAY))
+    }
+
+    @Test
+    fun formatTime12Hour_handlesMidnightAndNoon() {
+        assertEquals("12:05" to "ص", AlarmScheduler.formatTime12Hour(0, 5))
+        assertEquals("12:05" to "م", AlarmScheduler.formatTime12Hour(12, 5))
+    }
+
+
+    @Test
+    fun randomPatternGeneration_respectsEverySupportedLength() {
+        for (length in 4..7) {
+            val pattern = AlarmChallengeGenerator.generateRandomPattern(length)
+            assertEquals(length, pattern.size)
+            assertEquals(length, pattern.toSet().size)
+            assertTrue(pattern.all { it in 0..8 })
+        }
+    }
+
+    @Test
+    fun repeatDaysSummary_formatsWeekendAndWorkdays() {
+        val weekdays = (1 shl (Calendar.SUNDAY - 1)) or
+            (1 shl (Calendar.MONDAY - 1)) or
+            (1 shl (Calendar.TUESDAY - 1)) or
+            (1 shl (Calendar.WEDNESDAY - 1)) or
+            (1 shl (Calendar.THURSDAY - 1))
+        val weekend = (1 shl (Calendar.FRIDAY - 1)) or
+            (1 shl (Calendar.SATURDAY - 1))
+        assertEquals("أيام العمل (أحد - خميس)", RepeatDays.formatDaysSummary(weekdays))
+        assertEquals("نهاية الأسبوع", RepeatDays.formatDaysSummary(weekend))
+    }
+
+    @Test
+    fun patternMiddleNode_detectsSkippedCenterNode() {
+        assertEquals(1, AlarmChallengeGenerator.middleNodeIfAny(0, 2))
+        assertEquals(4, AlarmChallengeGenerator.middleNodeIfAny(0, 8))
+        assertEquals(null, AlarmChallengeGenerator.middleNodeIfAny(0, 1))
+    }
+
+    @Test
+    fun remainingTimeForPastTriggerNeverShowsNegativeDuration() {
+        val now = System.currentTimeMillis()
+        assertEquals("بعد أقل من دقيقة", AlarmScheduler.formatRemainingTimeAr(now - 60_000L, now))
+    }
+
+
+    @Test
+    fun quickNap_roundsUpPartialMinuteToAvoidEarlyAlarm() {
+        val now = Calendar.getInstance().apply {
+            set(2026, Calendar.MAY, 10, 10, 0, 30)
+            set(Calendar.MILLISECOND, 500)
+        }.timeInMillis
+        val target = Calendar.getInstance().apply {
+            timeInMillis = AlarmScheduler.computeQuickNapTargetMillis(now, 15)
+        }
+        assertEquals(10, target.get(Calendar.HOUR_OF_DAY))
+        assertEquals(16, target.get(Calendar.MINUTE))
+        assertEquals(0, target.get(Calendar.SECOND))
+    }
+
+    @Test
+    fun quickNap_exactMinuteKeepsRequestedDuration() {
+        val now = Calendar.getInstance().apply {
+            set(2026, Calendar.MAY, 10, 10, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val target = Calendar.getInstance().apply {
+            timeInMillis = AlarmScheduler.computeQuickNapTargetMillis(now, 15)
+        }
+        assertEquals(10, target.get(Calendar.HOUR_OF_DAY))
+        assertEquals(15, target.get(Calendar.MINUTE))
+    }
+
+
+    @Test
+    fun snooze_zeroOrNegativeDurationIsClampedToOneMinute() {
+        val now = 1_000_000L
+        assertEquals(now + 60_000L, AlarmScheduler.computeSnoozeTargetMillis(now, 0))
+        assertEquals(now + 60_000L, AlarmScheduler.computeSnoozeTargetMillis(now, -5))
+    }
+
+    @Test
+    fun snooze_positiveDurationUsesRequestedMinutes() {
+        val now = 1_000_000L
+        assertEquals(now + 10 * 60_000L, AlarmScheduler.computeSnoozeTargetMillis(now, 10))
+    }
+
 }

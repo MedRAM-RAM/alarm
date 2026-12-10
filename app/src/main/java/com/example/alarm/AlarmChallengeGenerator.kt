@@ -59,22 +59,31 @@ object AlarmChallengeGenerator {
      */
     fun generateRandomPattern(length: Int = 5): List<Int> {
         val targetLength = length.coerceIn(4, 7)
-        val visited = mutableListOf<Int>()
-        var current = Random.nextInt(9)
-        visited.add(current)
 
-        while (visited.size < targetLength) {
-            val candidates = (0..8).filter { next ->
-                next !in visited && !skipsUnvisitedMiddle(current, next, visited)
+        fun extendPath(path: MutableList<Int>): Boolean {
+            if (path.size == targetLength) return true
+
+            val current = path.last()
+            val candidates = (0..8)
+                .filter { next ->
+                    next !in path && !skipsUnvisitedMiddle(current, next, path)
+                }
+                .shuffled()
+                .sortedBy { distanceSq(current, it) }
+
+            for (next in candidates) {
+                path.add(next)
+                if (extendPath(path)) return true
+                path.removeAt(path.lastIndex)
             }
-            if (candidates.isEmpty()) break
-            // Prefer closer neighbors so the shape looks clean
-            val weighted = candidates.sortedBy { distanceSq(current, it) }
-            val pickFrom = weighted.take(minOf(4, weighted.size))
-            current = pickFrom.random()
-            visited.add(current)
+            return false
         }
-        return visited
+
+        val result = (0..8).shuffled().firstNotNullOfOrNull { start ->
+            val path = mutableListOf(start)
+            if (extendPath(path)) path.toList() else null
+        }
+        return checkNotNull(result) { "Unable to generate a valid pattern of length $targetLength" }
     }
 
     private fun distanceSq(a: Int, b: Int): Int {

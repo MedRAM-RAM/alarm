@@ -34,7 +34,7 @@ data class AlarmEntity(
         runCatching { SoundPreset.valueOf(soundPreset) }.getOrDefault(SoundPreset.DEFAULT_ALARM)
 
     fun getCustomPatternList(): List<Int> =
-        customPattern.split(",").mapNotNull { it.trim().toIntOrNull() }.filter { it in 0..8 }
+        customPattern.split(",").mapNotNull { it.trim().toIntOrNull() }.filter { it in 0..8 }.distinct().take(9)
 }
 
 @Entity(tableName = "wake_history")
