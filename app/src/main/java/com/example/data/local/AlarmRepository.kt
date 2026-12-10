@@ -13,13 +13,14 @@ class AlarmRepository(
     suspend fun getAlarmById(id: Long): AlarmEntity? = alarmDao.getAlarmById(id)
 
     suspend fun saveAlarm(alarm: AlarmEntity): Long {
+        val safeAlarm = alarm.normalizedForStorage()
         val savedId = if (alarm.id == 0L) {
-            alarmDao.insertAlarm(alarm)
+            alarmDao.insertAlarm(safeAlarm)
         } else {
-            alarmDao.updateAlarm(alarm)
+            alarmDao.updateAlarm(safeAlarm)
             alarm.id
         }
-        val finalAlarm = alarm.copy(id = savedId)
+        val finalAlarm = safeAlarm.copy(id = savedId)
         scheduler.scheduleAlarm(finalAlarm)
         return savedId
     }
