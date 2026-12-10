@@ -35,6 +35,29 @@ data class AlarmEntity(
 
     fun getCustomPatternList(): List<Int> =
         customPattern.split(",").mapNotNull { it.trim().toIntOrNull() }.filter { it in 0..8 }.distinct().take(9)
+
+    /**
+     * Sanitizes values at the persistence boundary so malformed or legacy data
+     * cannot create invalid alarm times or challenge settings.
+     */
+    fun normalizedForStorage(): AlarmEntity {
+        val safePattern = getCustomPatternList()
+            .takeIf { it.size >= 4 }
+            ?.joinToString(",")
+            ?: "0,1,2,4,6"
+        return copy(
+            hour = hour.coerceIn(0, 23),
+            minute = minute.coerceIn(0, 59),
+            label = label.trim().take(60),
+            repeatDaysBitmask = repeatDaysBitmask and 0b1111111,
+            dismissMethod = getDismissMethodEnum().name,
+            wordDifficulty = getWordDifficultyEnum().name,
+            patternMode = getPatternModeEnum().name,
+            customPattern = safePattern,
+            snoozeMinutes = snoozeMinutes.coerceIn(1, 60),
+            soundPreset = getSoundPresetEnum().name
+        )
+    }
 }
 
 @Entity(tableName = "wake_history")
