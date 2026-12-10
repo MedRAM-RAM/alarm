@@ -251,7 +251,7 @@ fun StatsAndSettingsScreen(
                                 )
                             } else {
                                 Text(
-                                    "يتم فحص الإصدارات تلقائياً عند فتح التطبيق وكل 6 ساعات.",
+                                    "يتم فحص الإصدارات تلقائياً عند فتح التطبيق وكل 15 دقيقة.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
