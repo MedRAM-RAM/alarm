@@ -265,9 +265,7 @@ class AlarmViewModel(
 
     fun setAllAlarmsEnabled(enabled: Boolean) {
         viewModelScope.launch {
-            alarms.value.filter { it.isEnabled != enabled }.forEach { alarm ->
-                alarmRepository.toggleAlarm(alarm, enabled)
-            }
+            alarmRepository.setAllAlarmsEnabled(enabled)
             _nowMillis.value = System.currentTimeMillis()
         }
     }
