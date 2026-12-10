@@ -301,6 +301,12 @@ fun MainScreen(viewModel: AlarmViewModel) {
                                     snackbarHostState.showSnackbar(if (enabled) "تم تفعيل جميع المنبهات" else "تم إيقاف جميع المنبهات")
                                 }
                             },
+                            onDuplicateAlarm = { alarm ->
+                                viewModel.duplicateAlarm(alarm)
+                                coroutineScope.launch {
+                                    snackbarHostState.showSnackbar("تم نسخ المنبه كنسخة متوقفة")
+                                }
+                            },
                             onTestAlarm = { alarm ->
                                 viewModel.testAlarmNow(alarm)
                             },

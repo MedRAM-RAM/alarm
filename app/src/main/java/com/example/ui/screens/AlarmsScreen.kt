@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddAlarm
 import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.PlayArrow
@@ -75,6 +76,7 @@ fun AlarmsScreen(
     onEditAlarm: (AlarmEntity) -> Unit,
     onToggleAlarm: (AlarmEntity, Boolean) -> Unit,
     onToggleAllAlarms: (Boolean) -> Unit,
+    onDuplicateAlarm: (AlarmEntity) -> Unit,
     onTestAlarm: (AlarmEntity) -> Unit,
     onQuickNap: (Int) -> Unit,
     onQuickCreateTemplate: (Int, Int, String, DismissMethod) -> Unit,
@@ -220,7 +222,8 @@ fun AlarmsScreen(
                         alarm = alarm,
                         onClick = { onEditAlarm(alarm) },
                         onToggle = { enabled -> onToggleAlarm(alarm, enabled) },
-                        onTest = { onTestAlarm(alarm) }
+                        onTest = { onTestAlarm(alarm) },
+                        onDuplicate = { onDuplicateAlarm(alarm) }
                     )
                 }
             }
@@ -233,7 +236,8 @@ private fun AlarmCard(
     alarm: AlarmEntity,
     onClick: () -> Unit,
     onToggle: (Boolean) -> Unit,
-    onTest: () -> Unit
+    onTest: () -> Unit,
+    onDuplicate: () -> Unit
 ) {
     val (timeStr, periodStr) = AlarmScheduler.formatTime12Hour(alarm.hour, alarm.minute)
     val method = alarm.getDismissMethodEnum()
@@ -297,6 +301,12 @@ private fun AlarmCard(
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = onDuplicate,
+                        modifier = Modifier.testTag("duplicate_alarm_${alarm.id}")
+                    ) {
+                        Icon(Icons.Filled.ContentCopy, contentDescription = "نسخ المنبه", tint = MaterialTheme.colorScheme.primary)
+                    }
                     IconButton(
                         onClick = onTest,
                         modifier = Modifier.testTag("test_alarm_${alarm.id}")
