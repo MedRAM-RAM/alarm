@@ -42,6 +42,9 @@ object AppUpdater {
         )
     }
 
+    fun availableVersion(context: Context): String? = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .getString(KEY_AVAILABLE_VERSION, null)
+
     fun downloadProgress(context: Context): Pair<Int, String>? {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val id = prefs.getLong(KEY_DOWNLOAD_ID, -1L)
