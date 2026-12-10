@@ -193,7 +193,7 @@ class ExampleUnitTest {
             minute = 0,
             customPattern = "0, 1, 1, 12, -1, bad, 8"
         )
-        assertEquals(listOf(0, 1, 8), alarm.getCustomPatternList().distinct())
+        assertEquals(listOf(0, 1, 8), alarm.getCustomPatternList())
     }
 
     @Test
@@ -220,6 +220,43 @@ class ExampleUnitTest {
     fun formatTime12Hour_handlesMidnightAndNoon() {
         assertEquals("12:05" to "ص", AlarmScheduler.formatTime12Hour(0, 5))
         assertEquals("12:05" to "م", AlarmScheduler.formatTime12Hour(12, 5))
+    }
+
+
+    @Test
+    fun randomPatternGeneration_respectsEverySupportedLength() {
+        for (length in 4..7) {
+            val pattern = AlarmChallengeGenerator.generateRandomPattern(length)
+            assertEquals(length, pattern.size)
+            assertEquals(length, pattern.toSet().size)
+            assertTrue(pattern.all { it in 0..8 })
+        }
+    }
+
+    @Test
+    fun repeatDaysSummary_formatsWeekendAndWorkdays() {
+        val weekdays = (1 shl (Calendar.SUNDAY - 1)) or
+            (1 shl (Calendar.MONDAY - 1)) or
+            (1 shl (Calendar.TUESDAY - 1)) or
+            (1 shl (Calendar.WEDNESDAY - 1)) or
+            (1 shl (Calendar.THURSDAY - 1))
+        val weekend = (1 shl (Calendar.FRIDAY - 1)) or
+            (1 shl (Calendar.SATURDAY - 1))
+        assertEquals("أيام العمل (أحد - خميس)", RepeatDays.formatDaysSummary(weekdays))
+        assertEquals("نهاية الأسبوع", RepeatDays.formatDaysSummary(weekend))
+    }
+
+    @Test
+    fun patternMiddleNode_detectsSkippedCenterNode() {
+        assertEquals(1, AlarmChallengeGenerator.middleNodeIfAny(0, 2))
+        assertEquals(4, AlarmChallengeGenerator.middleNodeIfAny(0, 8))
+        assertEquals(null, AlarmChallengeGenerator.middleNodeIfAny(0, 1))
+    }
+
+    @Test
+    fun remainingTimeForPastTriggerNeverShowsNegativeDuration() {
+        val now = System.currentTimeMillis()
+        assertEquals("بعد أقل من دقيقة", AlarmScheduler.formatRemainingTimeAr(now - 60_000L, now))
     }
 
 }
