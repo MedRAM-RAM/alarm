@@ -259,4 +259,32 @@ class ExampleUnitTest {
         assertEquals("بعد أقل من دقيقة", AlarmScheduler.formatRemainingTimeAr(now - 60_000L, now))
     }
 
+
+    @Test
+    fun quickNap_roundsUpPartialMinuteToAvoidEarlyAlarm() {
+        val now = Calendar.getInstance().apply {
+            set(2026, Calendar.MAY, 10, 10, 0, 30)
+            set(Calendar.MILLISECOND, 500)
+        }.timeInMillis
+        val target = Calendar.getInstance().apply {
+            timeInMillis = AlarmScheduler.computeQuickNapTargetMillis(now, 15)
+        }
+        assertEquals(10, target.get(Calendar.HOUR_OF_DAY))
+        assertEquals(16, target.get(Calendar.MINUTE))
+        assertEquals(0, target.get(Calendar.SECOND))
+    }
+
+    @Test
+    fun quickNap_exactMinuteKeepsRequestedDuration() {
+        val now = Calendar.getInstance().apply {
+            set(2026, Calendar.MAY, 10, 10, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val target = Calendar.getInstance().apply {
+            timeInMillis = AlarmScheduler.computeQuickNapTargetMillis(now, 15)
+        }
+        assertEquals(10, target.get(Calendar.HOUR_OF_DAY))
+        assertEquals(15, target.get(Calendar.MINUTE))
+    }
+
 }
