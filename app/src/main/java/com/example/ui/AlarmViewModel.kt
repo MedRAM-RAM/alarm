@@ -150,12 +150,15 @@ class AlarmViewModel(
     fun setAutoUpdatesEnabled(enabled: Boolean) {
         viewModelScope.launch {
             userPrefsRepo.setAutoUpdatesEnabled(enabled)
-            if (enabled) AppUpdater.schedule(getApplication())
+            if (enabled) AppUpdater.schedule(getApplication()) else AppUpdater.cancel(getApplication())
         }
     }
 
     fun setBetaUpdatesEnabled(enabled: Boolean) {
-        viewModelScope.launch { userPrefsRepo.setBetaUpdatesEnabled(enabled) }
+        viewModelScope.launch {
+            userPrefsRepo.setBetaUpdatesEnabled(enabled)
+            if (userPrefs.value.autoUpdatesEnabled) AppUpdater.schedule(getApplication())
+        }
     }
 
     fun refreshCurrentWeather() {
