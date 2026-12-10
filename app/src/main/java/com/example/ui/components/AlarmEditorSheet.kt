@@ -437,7 +437,8 @@ fun AlarmEditorSheet(
                         FilterChip(
                             selected = snoozeMinutes == mins,
                             onClick = { snoozeMinutes = mins },
-                            label = { Text("$mins د") },\n                            modifier = Modifier.testTag("snooze_preset_$mins")
+                            label = { Text("$mins د") },
+                            modifier = Modifier.testTag("snooze_preset_$mins")
                         )
                     }
                 }
