@@ -93,6 +93,7 @@ class AlarmViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     private val _weatherState = MutableStateFlow<WeatherLoadState>(WeatherLoadState.Loading)
+    private var weatherRequestGeneration = 0L
     val weatherState: StateFlow<WeatherLoadState> = _weatherState.asStateFlow()
 
     private val _citySearchResults = MutableStateFlow<List<CityPreset>>(emptyList())
@@ -153,12 +154,14 @@ class AlarmViewModel(
     }
 
     private suspend fun refreshWeather(cityName: String, lat: Double, lon: Double) {
+        val requestGeneration = ++weatherRequestGeneration
         val existingSuccess = (_weatherState.value as? WeatherLoadState.Success)?.data
             ?: buildCachedWeather(userPrefs.value)
         if (existingSuccess == null) {
             _weatherState.value = WeatherLoadState.Loading
         }
         val result = weatherRepository.fetchWeather(cityName, lat, lon)
+        if (requestGeneration != weatherRequestGeneration) return
         result.fold(
             onSuccess = { model ->
                 _weatherState.value = WeatherLoadState.Success(model)
