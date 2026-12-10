@@ -14,12 +14,14 @@ import com.example.data.local.UserPrefsState
 import com.example.ui.AlarmViewModel
 import com.example.ui.MainScreen
 import com.example.ui.theme.FajrAlarmTheme
+import com.example.update.AppUpdater
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val app = application as FajrAlarmApplication
+        AppUpdater.schedule(this)
 
         setContent {
             val prefs by app.container.userPreferencesRepository.userPrefs
