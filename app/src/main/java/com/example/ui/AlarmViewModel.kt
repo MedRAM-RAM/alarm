@@ -146,6 +146,14 @@ class AlarmViewModel(
         )
     }
 
+    fun setAutoUpdatesEnabled(enabled: Boolean) {
+        viewModelScope.launch { userPrefsRepo.setAutoUpdatesEnabled(enabled) }
+    }
+
+    fun setBetaUpdatesEnabled(enabled: Boolean) {
+        viewModelScope.launch { userPrefsRepo.setBetaUpdatesEnabled(enabled) }
+    }
+
     fun refreshCurrentWeather() {
         viewModelScope.launch {
             val prefs = userPrefs.value
