@@ -111,12 +111,23 @@ class UpdateCheckWorker(
     }
 
     private fun isNewer(candidate: String, current: String): Boolean {
-        val left = candidate.split('.').map { it.toIntOrNull() ?: 0 }
-        val right = current.split('.').map { it.toIntOrNull() ?: 0 }
+        fun parts(value: String): Pair<List<Int>, String?> {
+            val normalized = value.removePrefix("v")
+            val sections = normalized.split("-", limit = 2)
+            val numbers = sections.first().split(".").map { it.toIntOrNull() ?: 0 }
+            return numbers to sections.getOrNull(1)
+        }
+        val (left, leftPreRelease) = parts(candidate)
+        val (right, rightPreRelease) = parts(current)
         for (index in 0 until maxOf(left.size, right.size)) {
             val a = left.getOrElse(index) { 0 }
             val b = right.getOrElse(index) { 0 }
             if (a != b) return a > b
+        }
+        if (leftPreRelease == null && rightPreRelease != null) return true
+        if (leftPreRelease != null && rightPreRelease == null) return false
+        if (leftPreRelease != null && rightPreRelease != null) {
+            return leftPreRelease.compareTo(rightPreRelease, ignoreCase = true) > 0
         }
         return false
     }
