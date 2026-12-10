@@ -295,6 +295,12 @@ fun MainScreen(viewModel: AlarmViewModel) {
                             onToggleAlarm = { alarm, enabled ->
                                 viewModel.toggleAlarm(alarm, enabled)
                             },
+                            onToggleAllAlarms = { enabled ->
+                                viewModel.setAllAlarmsEnabled(enabled)
+                                coroutineScope.launch {
+                                    snackbarHostState.showSnackbar(if (enabled) "تم تفعيل جميع المنبهات" else "تم إيقاف جميع المنبهات")
+                                }
+                            },
                             onTestAlarm = { alarm ->
                                 viewModel.testAlarmNow(alarm)
                             },
