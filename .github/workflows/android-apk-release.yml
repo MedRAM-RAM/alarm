@@ -38,17 +38,25 @@ jobs:
           yes | "$SDKMANAGER" --licenses
           "$SDKMANAGER" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
-      - name: Prepare local debug signing key
+      - name: Prepare stable OTA signing key
+        env:
+          OTA_SIGNING_KEYSTORE_BASE64: ${{ secrets.OTA_SIGNING_KEYSTORE_BASE64 }}
         run: |
-          keytool -genkeypair -v \
-            -keystore debug.keystore \
-            -storepass android \
-            -alias androiddebugkey \
-            -keypass android \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
+          if [ -n "$OTA_SIGNING_KEYSTORE_BASE64" ]; then
+            printf '%s' "$OTA_SIGNING_KEYSTORE_BASE64" | base64 --decode > debug.keystore
+            keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey
+          else
+            echo "::warning::OTA_SIGNING_KEYSTORE_BASE64 is not configured; this build uses a temporary debug key and cannot guarantee in-place OTA upgrades."
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
 
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
