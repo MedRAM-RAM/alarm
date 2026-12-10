@@ -292,7 +292,10 @@ class AlarmViewModel(
     fun scheduleQuickNap(minutes: Int) {
         viewModelScope.launch {
             val cal = Calendar.getInstance().apply {
-                add(Calendar.MINUTE, minutes)
+                timeInMillis = AlarmScheduler.computeQuickNapTargetMillis(
+                    nowMillis = System.currentTimeMillis(),
+                    minutes = minutes
+                )
             }
             val napAlarm = AlarmEntity(
                 hour = cal.get(Calendar.HOUR_OF_DAY),
