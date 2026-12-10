@@ -24,6 +24,7 @@ import com.example.data.weather.CityPreset
 import com.example.data.weather.WeatherRepository
 import com.example.data.weather.WeatherUiModel
 import com.example.data.weather.WmoWeatherMapper
+import com.example.update.AppUpdater
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import kotlinx.coroutines.Dispatchers
@@ -147,7 +148,10 @@ class AlarmViewModel(
     }
 
     fun setAutoUpdatesEnabled(enabled: Boolean) {
-        viewModelScope.launch { userPrefsRepo.setAutoUpdatesEnabled(enabled) }
+        viewModelScope.launch {
+            userPrefsRepo.setAutoUpdatesEnabled(enabled)
+            if (enabled) AppUpdater.schedule(getApplication())
+        }
     }
 
     fun setBetaUpdatesEnabled(enabled: Boolean) {
