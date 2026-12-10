@@ -43,9 +43,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -62,6 +61,8 @@ import com.example.alarm.AlarmScheduler
 import com.example.data.local.AlarmEntity
 import com.example.data.local.DismissMethod
 import com.example.data.local.RepeatDays
+import com.example.ui.AlarmListFilter
+import com.example.ui.filteredBy
 import com.example.ui.NextAlarmInfo
 import com.example.ui.WeatherLoadState
 import com.example.ui.components.TopWeatherWakeupHero
@@ -87,12 +88,10 @@ fun AlarmsScreen(
     onQuickCreateTemplate: (Int, Int, String, DismissMethod) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var alarmFilter by remember { mutableStateOf("all") }
-    val visibleAlarms = when (alarmFilter) {
-        "enabled" -> alarms.filter { it.isEnabled }
-        "disabled" -> alarms.filterNot { it.isEnabled }
-        else -> alarms
-    }
+    var alarmFilter by rememberSaveable { mutableStateOf(AlarmListFilter.ALL) }
+    val enabledAlarmCount = alarms.count { it.isEnabled }
+    val disabledAlarmCount = alarms.size - enabledAlarmCount
+    val visibleAlarms = alarms.filteredBy(alarmFilter)
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -224,12 +223,12 @@ fun AlarmsScreen(
             if (alarms.isNotEmpty()) {
                 item {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        FilterChip(selected = alarmFilter == "all", onClick = { alarmFilter = "all" }, label = { Text("الكل (${alarms.size})") }, modifier = Modifier.testTag("alarm_filter_all"))
-                        FilterChip(selected = alarmFilter == "enabled", onClick = { alarmFilter = "enabled" }, label = { Text("مفعلة (${alarms.count { it.isEnabled }})") }, modifier = Modifier.testTag("alarm_filter_enabled"))
-                        FilterChip(selected = alarmFilter == "disabled", onClick = { alarmFilter = "disabled" }, label = { Text("متوقفة (${alarms.count { !it.isEnabled }})") }, modifier = Modifier.testTag("alarm_filter_disabled"))
+                        FilterChip(selected = alarmFilter == AlarmListFilter.ALL, onClick = { alarmFilter = AlarmListFilter.ALL }, label = { Text("الكل (${alarms.size})") }, modifier = Modifier.testTag("alarm_filter_all"))
+                        FilterChip(selected = alarmFilter == AlarmListFilter.ENABLED, onClick = { alarmFilter = AlarmListFilter.ENABLED }, label = { Text("مفعلة ($enabledAlarmCount)") }, modifier = Modifier.testTag("alarm_filter_enabled"))
+                        FilterChip(selected = alarmFilter == AlarmListFilter.DISABLED, onClick = { alarmFilter = AlarmListFilter.DISABLED }, label = { Text("متوقفة ($disabledAlarmCount)") }, modifier = Modifier.testTag("alarm_filter_disabled"))
                     }
                 }
             }
@@ -244,12 +243,15 @@ fun AlarmsScreen(
             } else if (visibleAlarms.isEmpty()) {
                 item {
                     Text(
-                        text = if (alarmFilter == "enabled") "لا توجد منبهات مفعلة" else "لا توجد منبهات متوقفة",
+                        text = if (alarmFilter == AlarmListFilter.ENABLED) "لا توجد منبهات مفعلة" else "لا توجد منبهات متوقفة",
                         modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
                         textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium
                     )
+                    TextButton(onClick = { alarmFilter = AlarmListFilter.ALL }) {
+                        Text("عرض جميع المنبهات")
+                    }
                 }
             } else {
                 items(visibleAlarms, key = { it.id }) { alarm ->
