@@ -1,0 +1,105 @@
+package com.example.update
+
+import android.app.DownloadManager
+import android.content.Context
+import android.net.Uri
+import android.os.Environment
+import androidx.work.CoroutineWorker
+import androidx.work.WorkerParameters
+import com.example.BuildConfig
+import com.example.data.local.UserPreferencesRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import java.net.HttpURLConnection
+import java.net.URL
+
+class UpdateCheckWorker(
+    appContext: Context,
+    params: WorkerParameters
+) : CoroutineWorker(appContext, params) {
+
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        try {
+            val prefs = UserPreferencesRepository(applicationContext).userPrefs.first()
+            if (!prefs.autoUpdatesEnabled) return@withContext Result.success()
+
+            val connection = (URL("https://api.github.com/repos/MedRAM-RAM/alarm/releases?per_page=30")
+                .openConnection() as HttpURLConnection).apply {
+                connectTimeout = 15000
+                readTimeout = 20000
+                setRequestProperty("Accept", "application/vnd.github+json")
+                setRequestProperty("User-Agent", "FajrAlarm-Updater")
+            }
+            val releasesText = connection.inputStream.bufferedReader().use { it.readText() }
+            connection.disconnect()
+            val releases = JSONArray(releasesText)
+            var selected: org.json.JSONObject? = null
+            for (index in 0 until releases.length()) {
+                val candidate = releases.optJSONObject(index) ?: continue
+                if (candidate.optBoolean("draft")) continue
+                if (!prefs.betaUpdatesEnabled && candidate.optBoolean("prerelease")) continue
+                selected = candidate
+                break
+            }
+            val release = selected ?: return@withContext Result.success()
+            val tag = release.optString("tag_name").removePrefix("v")
+            if (!isNewer(tag, BuildConfig.VERSION_NAME)) return@withContext Result.success()
+            val assets = release.optJSONArray("assets") ?: return@withContext Result.success()
+            var apkUrl: String? = null
+            for (index in 0 until assets.length()) {
+                val asset = assets.optJSONObject(index) ?: continue
+                if (asset.optString("name") == "app-debug.apk") {
+                    apkUrl = asset.optString("browser_download_url")
+                    break
+                }
+            }
+            val url = apkUrl ?: return@withContext Result.success()
+
+            val manager = applicationContext.getSystemService(DownloadManager::class.java)
+            val state = applicationContext.getSharedPreferences(AppUpdater.PREFS, Context.MODE_PRIVATE)
+            val oldId = state.getLong(AppUpdater.KEY_DOWNLOAD_ID, -1L)
+            if (oldId >= 0L) {
+                val cursor = manager.query(DownloadManager.Query().setFilterById(oldId))
+                val stillActive = cursor?.use {
+                    it.moveToFirst() && it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) in
+                        setOf(DownloadManager.STATUS_PENDING, DownloadManager.STATUS_RUNNING, DownloadManager.STATUS_PAUSED)
+                } ?: false
+                if (stillActive) return@withContext Result.success()
+            }
+
+            state.edit()
+                .putString(AppUpdater.KEY_AVAILABLE_VERSION, tag)
+                .putString(AppUpdater.KEY_AVAILABLE_URL, url)
+                .apply()
+            val request = DownloadManager.Request(Uri.parse(url))
+                .setTitle("تحديث منبه فجر $tag")
+                .setDescription("يتم تنزيل التحديث تلقائياً")
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setAllowedOverMetered(true)
+                .setAllowedOverRoaming(false)
+                .setDestinationInExternalFilesDir(
+                    applicationContext,
+                    Environment.DIRECTORY_DOWNLOADS,
+                    "fajr-alarm-update-$tag.apk"
+                )
+            val id = manager.enqueue(request)
+            state.edit().putLong(AppUpdater.KEY_DOWNLOAD_ID, id).apply()
+            Result.success()
+        } catch (_: Exception) {
+            Result.retry()
+        }
+    }
+
+    private fun isNewer(candidate: String, current: String): Boolean {
+        val left = candidate.split('.').map { it.toIntOrNull() ?: 0 }
+        val right = current.split('.').map { it.toIntOrNull() ?: 0 }
+        for (index in 0 until maxOf(left.size, right.size)) {
+            val a = left.getOrElse(index) { 0 }
+            val b = right.getOrElse(index) { 0 }
+            if (a != b) return a > b
+        }
+        return false
+    }
+}
