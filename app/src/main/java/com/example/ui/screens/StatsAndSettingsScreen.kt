@@ -26,18 +26,27 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.data.local.DismissMethod
 import com.example.data.local.UserPrefsState
 import com.example.data.local.WakeHistoryEntity
+import com.example.update.AppUpdater
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -49,8 +58,22 @@ fun StatsAndSettingsScreen(
     onToggleDarkTheme: (Boolean) -> Unit,
     onSelectWordLanguage: (String) -> Unit,
     onClearHistory: () -> Unit,
+    onToggleAutoUpdates: (Boolean) -> Unit,
+    onToggleBetaUpdates: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    var downloadProgress by remember { mutableStateOf<Pair<Int, String>?>(null) }
+    var availableVersion by remember { mutableStateOf(AppUpdater.availableVersion(context)) }
+    LaunchedEffect(userPrefs.autoUpdatesEnabled) {
+        while (userPrefs.autoUpdatesEnabled) {
+            downloadProgress = AppUpdater.downloadProgress(context)
+            availableVersion = AppUpdater.availableVersion(context)
+            delay(1000L)
+        }
+        downloadProgress = null
+    }
+
     val totalWakeups = wakeHistory.size
     val avgSolveSeconds = if (wakeHistory.isEmpty()) 0 else {
         wakeHistory.map { it.challengeDurationSeconds }.average().toInt()
@@ -123,6 +146,45 @@ fun StatsAndSettingsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
+                                Text("التحديث الهوائي التلقائي", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    "عند التفعيل يصبح مسار المستقر إلزامياً، ويتم فحص التحديثات تلقائياً.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = userPrefs.autoUpdatesEnabled,
+                                onCheckedChange = onToggleAutoUpdates
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("استقبال الإصدارات التجريبية", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    "اختياري؛ عند إيقافه لن يتم تنزيل النسخ التجريبية.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = userPrefs.betaUpdatesEnabled,
+                                enabled = userPrefs.autoUpdatesEnabled,
+                                onCheckedChange = onToggleBetaUpdates
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text("الوضع الليلي الداكن", style = MaterialTheme.typography.titleSmall)
                                 Text(
                                     "مريح للعين بجانب السرير ليلاً",
@@ -161,6 +223,46 @@ fun StatsAndSettingsScreen(
                                     onClick = { onSelectWordLanguage("EN") },
                                     label = { Text("English Words") }
                                 )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (userPrefs.autoUpdatesEnabled) {
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large,
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text("حالة التحديثات", style = MaterialTheme.typography.titleMedium)
+                            if (availableVersion != null) {
+                                Text(
+                                    "يتوفر تحديث للإصدار $availableVersion",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            } else {
+                                Text(
+                                    "يتم فحص الإصدارات تلقائياً عند فتح التطبيق وكل 15 دقيقة.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            downloadProgress?.let { (percent, status) ->
+                                Text(status, style = MaterialTheme.typography.bodySmall)
+                                LinearProgressIndicator(
+                                    progress = { percent / 100f },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Text("$percent%", style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }
