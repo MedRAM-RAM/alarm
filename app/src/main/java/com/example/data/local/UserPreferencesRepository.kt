@@ -28,7 +28,9 @@ data class UserPrefsState(
     val cachedLowC: Double? = null,
     val cachedWindKmh: Double? = null,
     val cachedHumidity: Int? = null,
-    val cachedUpdatedMillis: Long? = null
+    val cachedUpdatedMillis: Long? = null,
+    val autoUpdatesEnabled: Boolean = false,
+    val betaUpdatesEnabled: Boolean = false
 )
 
 class UserPreferencesRepository(private val context: Context) {
@@ -47,6 +49,8 @@ class UserPreferencesRepository(private val context: Context) {
         val CACHED_WIND = doublePreferencesKey("cached_wind")
         val CACHED_HUMIDITY = intPreferencesKey("cached_humidity")
         val CACHED_UPDATED = longPreferencesKey("cached_updated")
+        val AUTO_UPDATES_ENABLED = booleanPreferencesKey("auto_updates_enabled")
+        val BETA_UPDATES_ENABLED = booleanPreferencesKey("beta_updates_enabled")
     }
 
     val userPrefs: Flow<UserPrefsState> = context.dataStore.data.map { prefs ->
@@ -63,8 +67,23 @@ class UserPreferencesRepository(private val context: Context) {
             cachedLowC = prefs[Keys.CACHED_LOW],
             cachedWindKmh = prefs[Keys.CACHED_WIND],
             cachedHumidity = prefs[Keys.CACHED_HUMIDITY],
-            cachedUpdatedMillis = prefs[Keys.CACHED_UPDATED]
+            cachedUpdatedMillis = prefs[Keys.CACHED_UPDATED],
+            autoUpdatesEnabled = prefs[Keys.AUTO_UPDATES_ENABLED] ?: false,
+            betaUpdatesEnabled = prefs[Keys.BETA_UPDATES_ENABLED] ?: false
         )
+    }
+
+    suspend fun setAutoUpdatesEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.AUTO_UPDATES_ENABLED] = enabled
+            if (!enabled) prefs[Keys.BETA_UPDATES_ENABLED] = false
+        }
+    }
+
+    suspend fun setBetaUpdatesEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.BETA_UPDATES_ENABLED] = enabled
+        }
     }
 
     suspend fun updateLocation(cityName: String, latitude: Double, longitude: Double) {
