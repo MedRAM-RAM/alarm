@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.example.ui.components
 
 import androidx.compose.foundation.Canvas
@@ -526,9 +528,9 @@ private fun NextWakeupHeroSection(
 
                     Spacer(modifier = Modifier.height(6.dp))
 
-                    Row(
+                    androidx.compose.foundation.layout.FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.horizontalScroll(rememberScrollState())
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Surface(
                             color = Color(0x335CE1E6),
