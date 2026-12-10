@@ -343,7 +343,9 @@ fun MainScreen(viewModel: AlarmViewModel) {
                             userPrefs = userPrefs,
                             onToggleDarkTheme = { viewModel.setDarkTheme(it) },
                             onSelectWordLanguage = { viewModel.setWordLanguage(it) },
-                            onClearHistory = { viewModel.clearHistory() }
+                            onClearHistory = { viewModel.clearHistory() },
+                            onToggleAutoUpdates = { viewModel.setAutoUpdatesEnabled(it) },
+                            onToggleBetaUpdates = { viewModel.setBetaUpdatesEnabled(it) }
                         )
                     }
                 }
