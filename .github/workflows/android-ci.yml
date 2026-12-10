@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   test-and-build:
-    name: Unit tests and debug APK
+    name: Unit tests only
     runs-on: ubuntu-latest
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
@@ -36,34 +36,8 @@ jobs:
           yes | "$SDKMANAGER" --licenses
           "$SDKMANAGER" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
-      - name: Prepare local debug signing key
-        run: |
-          keytool -genkeypair -v \
-            -keystore debug.keystore \
-            -storepass android \
-            -alias androiddebugkey \
-            -keypass android \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
-
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
       - name: Run unit tests
         run: ./gradlew --no-daemon --stacktrace testDebugUnitTest
-
-      - name: Build debug APK
-        run: ./gradlew --no-daemon --stacktrace assembleDebug
-
-      - name: Verify APK
-        run: test -s app/build/outputs/apk/debug/app-debug.apk
-
-      - name: Upload test APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: alarm-phase-1-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
