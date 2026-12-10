@@ -301,4 +301,18 @@ class ExampleUnitTest {
         assertEquals(now + 10 * 60_000L, AlarmScheduler.computeSnoozeTargetMillis(now, 10))
     }
 
+
+    @Test
+    fun weatherConditionMapper_handlesClearCloudyAndStormCodes() {
+        assertEquals("سماء صافية", com.example.data.weather.WmoWeatherMapper.toArabicCondition(0))
+        assertEquals("غائم جزئياً", com.example.data.weather.WmoWeatherMapper.toArabicCondition(2))
+        assertEquals("عاصفة رعدية", com.example.data.weather.WmoWeatherMapper.toArabicCondition(95))
+    }
+
+    @Test
+    fun weatherConditionMapper_usesSafeFallbackForUnknownCodes() {
+        assertEquals("معتدل", com.example.data.weather.WmoWeatherMapper.toArabicCondition(-1))
+        assertEquals("معتدل", com.example.data.weather.WmoWeatherMapper.toArabicCondition(999))
+    }
+
 }
