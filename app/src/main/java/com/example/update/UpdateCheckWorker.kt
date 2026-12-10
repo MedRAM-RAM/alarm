@@ -40,12 +40,12 @@ class UpdateCheckWorker(
                 val candidate = releases.optJSONObject(index) ?: continue
                 if (candidate.optBoolean("draft")) continue
                 if (!prefs.betaUpdatesEnabled && candidate.optBoolean("prerelease")) continue
+                val candidateTag = candidate.optString("tag_name").removePrefix("v")
+                if (!isNewer(candidateTag, BuildConfig.VERSION_NAME)) continue
                 selected = candidate
                 break
             }
-            val release = selected ?: return@withContext Result.success()
-            val tag = release.optString("tag_name").removePrefix("v")
-            if (!isNewer(tag, BuildConfig.VERSION_NAME)) {
+            val release = selected ?: run {
                 applicationContext.getSharedPreferences(AppUpdater.PREFS, Context.MODE_PRIVATE)
                     .edit()
                     .remove(AppUpdater.KEY_AVAILABLE_VERSION)
@@ -54,6 +54,7 @@ class UpdateCheckWorker(
                     .apply()
                 return@withContext Result.success()
             }
+            val tag = release.optString("tag_name").removePrefix("v")
             val assets = release.optJSONArray("assets") ?: return@withContext Result.success()
             var apkUrl: String? = null
             for (index in 0 until assets.length()) {
