@@ -42,6 +42,11 @@ object AppUpdater {
         )
     }
 
+    fun cancel(context: Context) {
+        WorkManager.getInstance(context).cancelUniqueWork("alarm-update-check-now")
+        WorkManager.getInstance(context).cancelUniqueWork("alarm-update-check-periodic")
+    }
+
     fun availableVersion(context: Context): String? = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         .getString(KEY_AVAILABLE_VERSION, null)
 
