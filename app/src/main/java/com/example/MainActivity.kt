@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -21,12 +22,16 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val app = application as FajrAlarmApplication
-        AppUpdater.schedule(this)
 
         setContent {
             val prefs by app.container.userPreferencesRepository.userPrefs
                 .collectAsStateWithLifecycle(initialValue = UserPrefsState())
             val viewModel: AlarmViewModel = viewModel(factory = AlarmViewModel.Factory)
+
+            LaunchedEffect(prefs.autoUpdatesEnabled) {
+                if (prefs.autoUpdatesEnabled) AppUpdater.schedule(this@MainActivity)
+                else AppUpdater.cancel(this@MainActivity)
+            }
 
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 FajrAlarmTheme(darkTheme = prefs.isDarkTheme) {
