@@ -19,6 +19,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -48,6 +54,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -336,8 +344,24 @@ fun AlarmsScreen(
                     }
                 }
             } else {
-                items(visibleAlarms, key = { it.id }) { alarm ->
+                itemsIndexed(visibleAlarms, key = { _, a -> a.id }) { index, alarm ->
+                    var shown by remember { mutableStateOf(false) }
+                    LaunchedEffect(Unit) {
+                        delay(60L * index.coerceAtMost(8))
+                        shown = true
+                    }
+                    val appear by animateFloatAsState(
+                        targetValue = if (shown) 1f else 0f,
+                        animationSpec = tween(420),
+                        label = "card_appear"
+                    )
                     AlarmCard(
+                        modifier = Modifier
+                            .animateItem()
+                            .graphicsLayer {
+                                alpha = appear
+                                translationY = (1f - appear) * 48f
+                            },
                         alarm = alarm,
                         isSkippedNext = alarm.isEnabled && alarm.isNextOccurrenceSkipped(nowMillis),
                         onClick = { onEditAlarm(alarm) },
@@ -355,6 +379,7 @@ fun AlarmsScreen(
 
 @Composable
 private fun AlarmCard(
+    modifier: Modifier = Modifier,
     alarm: AlarmEntity,
     isSkippedNext: Boolean,
     onClick: () -> Unit,
@@ -366,12 +391,16 @@ private fun AlarmCard(
 ) {
     val (timeStr, periodStr) = AlarmScheduler.formatTime12Hour(alarm.hour, alarm.minute)
     val method = alarm.getDismissMethodEnum()
-    val cardAlpha = if (alarm.isEnabled) 1f else 0.65f
-    val borderColor = if (alarm.isEnabled) {
-        MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
-    } else {
-        MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)
-    }
+    val cardAlpha by animateFloatAsState(if (alarm.isEnabled) 1f else 0.65f, tween(300), label = "card_alpha")
+    val borderColor by animateColorAsState(
+        if (alarm.isEnabled) {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+        } else {
+            MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)
+        },
+        tween(300),
+        label = "card_border"
+    )
 
     val methodTint: Color = when (method) {
         DismissMethod.WORD -> DawnAmber
@@ -382,7 +411,7 @@ private fun AlarmCard(
     }
 
     Card(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .alpha(cardAlpha)
             .border(1.dp, borderColor, MaterialTheme.shapes.large)

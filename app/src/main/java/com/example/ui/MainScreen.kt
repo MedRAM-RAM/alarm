@@ -10,6 +10,13 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -197,7 +204,11 @@ fun MainScreen(viewModel: AlarmViewModel) {
                 }
             },
             floatingActionButton = {
-                if (isAlarmsTab) {
+                AnimatedVisibility(
+                    visible = isAlarmsTab,
+                    enter = scaleIn(tween(350)) + fadeIn(tween(350)),
+                    exit = scaleOut(tween(200)) + fadeOut(tween(200))
+                ) {
                     ExtendedFloatingActionButton(
                         onClick = {
                             editingAlarm = null
@@ -275,6 +286,10 @@ fun MainScreen(viewModel: AlarmViewModel) {
                 NavHost(
                     navController = navController,
                     startDestination = ROUTE_ALARMS,
+                    enterTransition = { fadeIn(tween(350)) + slideInVertically(tween(350)) { it / 16 } },
+                    exitTransition = { fadeOut(tween(200)) },
+                    popEnterTransition = { fadeIn(tween(350)) + slideInVertically(tween(350)) { it / 16 } },
+                    popExitTransition = { fadeOut(tween(200)) },
                     modifier = Modifier.weight(1f)
                 ) {
                     composable(ROUTE_ALARMS) {
