@@ -5,6 +5,9 @@ import com.example.alarm.AlarmScheduler
 import com.example.data.local.AlarmEntity
 import com.example.data.local.RepeatDays
 import com.example.data.local.WordDifficulty
+import com.example.data.local.SoundPreset
+import com.example.ui.AlarmListFilter
+import com.example.ui.filteredBy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -147,4 +150,76 @@ class ExampleUnitTest {
         assertEquals("يومياً", RepeatDays.formatDaysSummary(0b1111111))
         assertEquals("مرة واحدة", RepeatDays.formatDaysSummary(0))
     }
+
+    @Test
+    fun alarmFilter_allReturnsEveryAlarm() {
+        val alarms = listOf(
+            AlarmEntity(id = 1, hour = 6, minute = 0, isEnabled = true),
+            AlarmEntity(id = 2, hour = 7, minute = 0, isEnabled = false)
+        )
+        assertEquals(alarms, alarms.filteredBy(AlarmListFilter.ALL))
+    }
+
+    @Test
+    fun alarmFilter_enabledReturnsOnlyEnabledAlarms() {
+        val alarms = listOf(
+            AlarmEntity(id = 1, hour = 6, minute = 0, isEnabled = true),
+            AlarmEntity(id = 2, hour = 7, minute = 0, isEnabled = false),
+            AlarmEntity(id = 3, hour = 8, minute = 0, isEnabled = true)
+        )
+        assertEquals(listOf(alarms[0], alarms[2]), alarms.filteredBy(AlarmListFilter.ENABLED))
+    }
+
+    @Test
+    fun alarmFilter_disabledReturnsOnlyDisabledAlarms() {
+        val alarms = listOf(
+            AlarmEntity(id = 1, hour = 6, minute = 0, isEnabled = true),
+            AlarmEntity(id = 2, hour = 7, minute = 0, isEnabled = false)
+        )
+        assertEquals(listOf(alarms[1]), alarms.filteredBy(AlarmListFilter.DISABLED))
+    }
+
+    @Test
+    fun alarmFilter_emptyInputRemainsEmptyForEveryMode() {
+        AlarmListFilter.entries.forEach { filter ->
+            assertTrue(emptyList<AlarmEntity>().filteredBy(filter).isEmpty())
+        }
+    }
+
+    @Test
+    fun customPattern_ignoresInvalidAndDuplicateNodes() {
+        val alarm = AlarmEntity(
+            hour = 6,
+            minute = 0,
+            customPattern = "0, 1, 1, 12, -1, bad, 8"
+        )
+        assertEquals(listOf(0, 1, 8), alarm.getCustomPatternList().distinct())
+    }
+
+    @Test
+    fun invalidDismissMethodFallsBackToWordChallenge() {
+        val alarm = AlarmEntity(hour = 6, minute = 0, dismissMethod = "UNKNOWN_METHOD")
+        assertEquals(com.example.data.local.DismissMethod.WORD, alarm.getDismissMethodEnum())
+    }
+
+    @Test
+    fun invalidSoundPresetFallsBackToDefaultAlarm() {
+        val alarm = AlarmEntity(hour = 6, minute = 0, soundPreset = "UNKNOWN_SOUND")
+        assertEquals(SoundPreset.DEFAULT_ALARM, alarm.getSoundPresetEnum())
+    }
+
+    @Test
+    fun repeatDaysToggleCanSelectAndDeselectSameDay() {
+        val initiallyEmpty = 0
+        val selectedSunday = RepeatDays.toggleDay(initiallyEmpty, Calendar.SUNDAY)
+        assertTrue(RepeatDays.isDaySelected(selectedSunday, Calendar.SUNDAY))
+        assertEquals(initiallyEmpty, RepeatDays.toggleDay(selectedSunday, Calendar.SUNDAY))
+    }
+
+    @Test
+    fun formatTime12Hour_handlesMidnightAndNoon() {
+        assertEquals("12:05" to "ص", AlarmScheduler.formatTime12Hour(0, 5))
+        assertEquals("12:05" to "م", AlarmScheduler.formatTime12Hour(12, 5))
+    }
+
 }
