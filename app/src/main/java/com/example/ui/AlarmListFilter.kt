@@ -15,8 +15,8 @@ enum class AlarmListFilter {
  * Returns only alarms matching the selected enabled state.
  * The original list is returned for [AlarmListFilter.ALL].
  */
-fun List<AlarmEntity>.filteredBy(filter: AlarmListFilter): List<AlarmEntity> =
-    when (filter) {
+fun List<AlarmEntity>.filteredBy(mode: AlarmListFilter): List<AlarmEntity> =
+    when (mode) {
         AlarmListFilter.ALL -> this
         AlarmListFilter.ENABLED -> filter { it.isEnabled }
         AlarmListFilter.DISABLED -> filter { !it.isEnabled }
