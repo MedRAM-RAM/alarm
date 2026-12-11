@@ -29,11 +29,11 @@ val SlateTextPrimary = Color(0xFFF8FAFC)
 val SlateTextSecondary = Color(0xFF94A3B8)
 
 // Warm Sunrise Editorial Light Palette
-val MorningBackground = Color(0xFFFAF6EE)
+val MorningBackground = Color(0xFFFDFBF7)
 val MorningSurface = Color(0xFFFFFFFF)
-val MorningSurfaceElevated = Color(0xFFF6F1E6)
-val MorningSurfaceVariant = Color(0xFFEDE6D8)
-val MorningOutline = Color(0xFFD5CCBC)
+val MorningSurfaceElevated = Color(0xFFF8F3E8)
+val MorningSurfaceVariant = Color(0xFFEAE3D5)
+val MorningOutline = Color(0xFFD2C7B4)
 
 val AmberDeep = Color(0xFFD97706)
 val AmberLightContainer = Color(0xFFFEF0D1)

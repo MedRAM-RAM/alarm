@@ -57,6 +57,7 @@ private val FajrLightColorScheme = lightColorScheme(
     onSurfaceVariant = MorningTextSecondary,
     surfaceContainerLow = MorningSurface,
     surfaceContainer = MorningSurfaceElevated,
+    surfaceContainerHigh = MorningSurfaceVariant,
     outline = MorningOutline,
     error = DangerRed,
     onError = Color.White

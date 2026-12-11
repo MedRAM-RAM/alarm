@@ -56,8 +56,16 @@ class AlarmRepository(
     suspend fun setAllAlarmsEnabled(enabled: Boolean) {
         val alarms = alarmDao.getAllAlarmsOnce()
         alarmDao.setAllAlarmsEnabled(enabled)
+        if (!enabled) {
+            alarmDao.clearSkipForDisabledAlarms()
+        }
         alarms.forEach { alarm ->
-            scheduler.scheduleAlarm(alarm.copy(isEnabled = enabled))
+            scheduler.scheduleAlarm(
+                alarm.copy(
+                    isEnabled = enabled,
+                    skippedUntilMillis = if (enabled) alarm.skippedUntilMillis else 0L
+                )
+            )
         }
     }
 
