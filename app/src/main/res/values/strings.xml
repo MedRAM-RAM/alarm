@@ -5,10 +5,6 @@
     <string name="nav_stats">الإحصائيات</string>
     <string name="next_wakeup_title">وقت الاستيقاظ القادم</string>
     <string name="no_active_alarm">لا يوجد منبه مفعّل حالياً</string>
-    <string name="weather_loading">جاري تحديث الطقس…</string>
-    <string name="weather_refresh">تحديث الطقس</string>
-    <string name="change_city">تغيير المدينة</string>
-    <string name="use_my_location">استخدام موقعي الحالي</string>
     <string name="add_alarm">إضافة منبه</string>
     <string name="edit_alarm">تعديل المنبه</string>
     <string name="test_alarm">تجربة المنبه</string>

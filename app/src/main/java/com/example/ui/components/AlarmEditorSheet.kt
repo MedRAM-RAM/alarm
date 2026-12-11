@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,6 +37,7 @@ import androidx.compose.material.icons.filled.SwipeRight
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -47,6 +49,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -60,6 +63,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -74,6 +78,13 @@ import com.example.data.local.PatternMode
 import com.example.data.local.RepeatDays
 import com.example.data.local.SoundPreset
 import com.example.data.local.WordDifficulty
+import com.example.ui.theme.BlazeOrange
+import com.example.ui.theme.DangerRed
+import com.example.ui.theme.DawnAmber
+import com.example.ui.theme.SkyCyan
+import com.example.ui.theme.SuccessMint
+import com.example.ui.theme.SunriseCoral
+import com.example.ui.theme.VioletAccent
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -141,7 +152,7 @@ fun AlarmEditorSheet(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -150,33 +161,47 @@ fun AlarmEditorSheet(
             ) {
                 Text(
                     text = if (existingAlarm == null) "إضافة منبه جديد" else "تعديل المنبه",
-                    style = MaterialTheme.typography.headlineSmall
+                    style = MaterialTheme.typography.headlineMedium
                 )
                 if (existingAlarm != null && onDelete != null) {
-                    IconButton(
-                        onClick = {
-                            onDelete(existingAlarm)
-                            onDismiss()
-                        },
-                        modifier = Modifier.testTag("delete_alarm_button")
+                    Surface(
+                        shape = CircleShape,
+                        color = DangerRed.copy(alpha = 0.16f)
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Delete,
-                            contentDescription = "حذف المنبه",
-                            tint = MaterialTheme.colorScheme.error
-                        )
+                        IconButton(
+                            onClick = {
+                                onDelete(existingAlarm)
+                                onDismiss()
+                            },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("delete_alarm_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Delete,
+                                contentDescription = "حذف المنبه",
+                                tint = DangerRed,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
                     }
                 }
             }
 
-            // Sleek Time Selector Card
+            // Enlarged Vibrant Time Selector Card
             Surface(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(
+                        1.5.dp,
+                        DawnAmber.copy(alpha = 0.45f),
+                        MaterialTheme.shapes.large
+                    ),
                 shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                color = MaterialTheme.colorScheme.surfaceContainer
             ) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     val (_, periodStr) = AlarmScheduler.formatTime12Hour(hour, minute)
@@ -184,52 +209,57 @@ fun AlarmEditorSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        // Hour stepper
                         TimeUnitStepper(
                             label = "الساعة",
-                            valueText = String.format(Locale.US, "%02d", when {
-                                hour == 0 -> 12
-                                hour > 12 -> hour - 12
-                                else -> hour
-                            }),
+                            valueText = String.format(
+                                Locale.US,
+                                "%02d",
+                                when {
+                                    hour == 0 -> 12
+                                    hour > 12 -> hour - 12
+                                    else -> hour
+                                }
+                            ),
+                            accentColor = DawnAmber,
                             onIncrement = { hour = (hour + 1) % 24 },
                             onDecrement = { hour = (hour + 23) % 24 }
                         )
 
                         Text(
                             text = ":",
-                            style = MaterialTheme.typography.displayMedium,
-                            color = MaterialTheme.colorScheme.primary
+                            style = MaterialTheme.typography.displayLarge,
+                            color = SunriseCoral
                         )
 
-                        // Minute stepper
                         TimeUnitStepper(
                             label = "الدقيقة",
                             valueText = String.format(Locale.US, "%02d", minute),
+                            accentColor = SkyCyan,
                             onIncrement = { minute = (minute + 1) % 60 },
                             onDecrement = { minute = (minute + 59) % 60 }
                         )
 
-                        // AM/PM Toggle
+                        // Enlarged AM/PM Toggle
                         Surface(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(14.dp))
+                                .clip(RoundedCornerShape(18.dp))
+                                .border(1.5.dp, SunriseCoral.copy(alpha = 0.6f), RoundedCornerShape(18.dp))
                                 .clickable {
                                     hour = if (hour >= 12) hour - 12 else hour + 12
                                 },
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = RoundedCornerShape(14.dp)
+                            color = SunriseCoral.copy(alpha = 0.2f),
+                            shape = RoundedCornerShape(18.dp)
                         ) {
                             Text(
                                 text = periodStr,
-                                style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = SunriseCoral,
+                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp)
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
                     // Quick Time Presets
                     Row(
@@ -253,7 +283,8 @@ fun AlarmEditorSheet(
                                     hour = h
                                     minute = m
                                 },
-                                label = { Text("$t $p") }
+                                label = { Text("$t $p", style = MaterialTheme.typography.labelLarge) },
+                                modifier = Modifier.height(42.dp)
                             )
                         }
                     }
@@ -270,14 +301,14 @@ fun AlarmEditorSheet(
                 label = { Text("تسمية المنبه (اختياري)") },
                 placeholder = { Text("مثال: صلاة الفجر، الدوام، الجيم") },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(16.dp)
             )
 
             // Repeat Days
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = "التكرار (${RepeatDays.formatDaysSummary(repeatMask)})",
-                    style = MaterialTheme.typography.titleSmall
+                    style = MaterialTheme.typography.titleMedium
                 )
                 Row(
                     modifier = Modifier
@@ -295,7 +326,8 @@ fun AlarmEditorSheet(
                         FilterChip(
                             selected = repeatMask == mask,
                             onClick = { repeatMask = mask },
-                            label = { Text(title) }
+                            label = { Text(title, style = MaterialTheme.typography.labelLarge) },
+                            modifier = Modifier.height(42.dp)
                         )
                     }
                 }
@@ -303,24 +335,25 @@ fun AlarmEditorSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     RepeatDays.dayNamesShortAr.forEach { (calDay, shortName) ->
                         val selected = RepeatDays.isDaySelected(repeatMask, calDay)
                         FilterChip(
                             selected = selected,
                             onClick = { repeatMask = RepeatDays.toggleDay(repeatMask, calDay) },
-                            label = { Text(shortName) }
+                            label = { Text(shortName, style = MaterialTheme.typography.labelLarge) },
+                            modifier = Modifier.height(42.dp)
                         )
                     }
                 }
             }
 
             // Dismissal Method
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = "طريقة إغلاق المنبه",
-                    style = MaterialTheme.typography.titleSmall
+                    style = MaterialTheme.typography.titleMedium
                 )
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
@@ -329,28 +362,44 @@ fun AlarmEditorSheet(
                 ) {
                     DismissMethod.entries.forEach { method ->
                         val selected = dismissMethod == method
+                        val methodTint = when (method) {
+                            DismissMethod.WORD -> DawnAmber
+                            DismissMethod.PATTERN -> SkyCyan
+                            DismissMethod.MATH -> VioletAccent
+                            DismissMethod.TAP -> SunriseCoral
+                            DismissMethod.SLIDE -> SuccessMint
+                        }
                         FilterChip(
                             selected = selected,
                             onClick = { dismissMethod = method },
-                            label = { Text(method.titleAr) },
+                            label = { Text(method.titleAr, style = MaterialTheme.typography.labelLarge) },
                             leadingIcon = {
                                 Icon(
                                     imageVector = dismissMethodIcon(method),
                                     contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
+                                    tint = if (selected) methodTint else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                selectedContainerColor = methodTint.copy(alpha = 0.22f),
+                                selectedLabelColor = MaterialTheme.colorScheme.onSurface
                             ),
-                            modifier = Modifier.testTag("method_chip_${method.name.lowercase()}")
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = selected,
+                                selectedBorderColor = methodTint,
+                                selectedBorderWidth = 1.5.dp
+                            ),
+                            modifier = Modifier
+                                .height(44.dp)
+                                .testTag("method_chip_${method.name.lowercase()}")
                         )
                     }
                 }
                 Text(
                     text = dismissMethod.descriptionAr,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -368,14 +417,15 @@ fun AlarmEditorSheet(
                     ) {
                         Text(
                             text = "صعوبة الكلمة العشوائية",
-                            style = MaterialTheme.typography.labelLarge
+                            style = MaterialTheme.typography.titleSmall
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             WordDifficulty.entries.forEach { diff ->
                                 FilterChip(
                                     selected = wordDifficulty == diff,
                                     onClick = { wordDifficulty = diff },
-                                    label = { Text(diff.titleAr) }
+                                    label = { Text(diff.titleAr, style = MaterialTheme.typography.labelLarge) },
+                                    modifier = Modifier.height(42.dp)
                                 )
                             }
                         }
@@ -403,7 +453,8 @@ fun AlarmEditorSheet(
                                 FilterChip(
                                     selected = patternMode == mode,
                                     onClick = { patternMode = mode },
-                                    label = { Text(mode.titleAr) }
+                                    label = { Text(mode.titleAr, style = MaterialTheme.typography.labelLarge) },
+                                    modifier = Modifier.height(42.dp)
                                 )
                             }
                         }
@@ -416,7 +467,7 @@ fun AlarmEditorSheet(
                             )
                             Box(
                                 modifier = Modifier
-                                    .widthIn(max = 210.dp)
+                                    .widthIn(max = 220.dp)
                                     .fillMaxWidth()
                                     .clip(MaterialTheme.shapes.medium)
                                     .background(MaterialTheme.colorScheme.surface)
@@ -445,7 +496,7 @@ fun AlarmEditorSheet(
             }
 
             // Sound & Snooze options
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -453,7 +504,7 @@ fun AlarmEditorSheet(
                 ) {
                     Text(
                         text = "نغمة التنبيه والغفوة",
-                        style = MaterialTheme.typography.titleSmall
+                        style = MaterialTheme.typography.titleMedium
                     )
                     OutlinedButton(
                         onClick = {
@@ -468,17 +519,21 @@ fun AlarmEditorSheet(
                             }
                         },
                         shape = RoundedCornerShape(50.dp),
-                        modifier = Modifier.testTag("preview_sound_button")
+                        border = BorderStroke(1.5.dp, SkyCyan.copy(alpha = 0.65f)),
+                        modifier = Modifier
+                            .height(46.dp)
+                            .testTag("preview_sound_button")
                     ) {
                         Icon(
                             imageVector = if (isPreviewingTone) Icons.Filled.Stop else Icons.Filled.VolumeUp,
                             contentDescription = if (isPreviewingTone) "إيقاف المعاينة" else "معاينة النغمة",
-                            modifier = Modifier.size(16.dp)
+                            tint = SkyCyan,
+                            modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = if (isPreviewingTone) "إيقاف المعاينة" else "معاينة النغمة",
-                            style = MaterialTheme.typography.labelMedium
+                            style = MaterialTheme.typography.labelLarge
                         )
                     }
                 }
@@ -500,7 +555,8 @@ fun AlarmEditorSheet(
                                     }
                                 }
                             },
-                            label = { Text(preset.titleAr) }
+                            label = { Text(preset.titleAr, style = MaterialTheme.typography.labelLarge) },
+                            modifier = Modifier.height(42.dp)
                         )
                     }
                 }
@@ -514,14 +570,16 @@ fun AlarmEditorSheet(
                 ) {
                     Text(
                         text = "مدة الغفوة:",
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.titleSmall
                     )
                     listOf(5, 10, 15, 20, 30).forEach { mins ->
                         FilterChip(
                             selected = snoozeMinutes == mins,
                             onClick = { snoozeMinutes = mins },
-                            label = { Text("$mins د") },
-                            modifier = Modifier.testTag("snooze_preset_$mins")
+                            label = { Text("$mins د", style = MaterialTheme.typography.labelLarge) },
+                            modifier = Modifier
+                                .height(42.dp)
+                                .testTag("snooze_preset_$mins")
                         )
                     }
                 }
@@ -535,14 +593,21 @@ fun AlarmEditorSheet(
                 ) {
                     Text(
                         text = "حد الغفوات:",
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.titleSmall
                     )
                     listOf(1, 2, 3, 5, 0).forEach { limit ->
                         FilterChip(
                             selected = maxSnoozes == limit,
                             onClick = { maxSnoozes = limit },
-                            label = { Text(if (limit == 0) "بلا حد" else "$limit مرات") },
-                            modifier = Modifier.testTag("max_snoozes_$limit")
+                            label = {
+                                Text(
+                                    text = if (limit == 0) "بلا حد" else "$limit مرات",
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            },
+                            modifier = Modifier
+                                .height(42.dp)
+                                .testTag("max_snoozes_$limit")
                         )
                     }
                 }
@@ -555,14 +620,21 @@ fun AlarmEditorSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("صوت متصاعد تدريجياً", style = MaterialTheme.typography.titleSmall)
+                    Text("صوت متصاعد تدريجياً", style = MaterialTheme.typography.titleMedium)
                     Text(
                         "يبدأ المنبه بهدوء ثم يرتفع تدريجياً",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Switch(checked = gradualVolume, onCheckedChange = { gradualVolume = it })
+                Switch(
+                    checked = gradualVolume,
+                    onCheckedChange = { gradualVolume = it },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = SuccessMint
+                    )
+                )
             }
 
             Row(
@@ -570,15 +642,22 @@ fun AlarmEditorSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("الاهتزاز أثناء الرنين", style = MaterialTheme.typography.titleSmall)
-                Switch(checked = vibrate, onCheckedChange = { vibrate = it })
+                Text("الاهتزاز أثناء الرنين", style = MaterialTheme.typography.titleMedium)
+                Switch(
+                    checked = vibrate,
+                    onCheckedChange = { vibrate = it },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = DawnAmber
+                    )
+                )
             }
 
-            // Action Buttons
+            // Enlarged Action Buttons
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 16.dp),
+                    .padding(bottom = 18.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 OutlinedButton(
@@ -588,10 +667,10 @@ fun AlarmEditorSheet(
                     },
                     modifier = Modifier
                         .weight(1f)
-                        .height(52.dp),
-                    shape = RoundedCornerShape(16.dp)
+                        .height(56.dp),
+                    shape = RoundedCornerShape(18.dp)
                 ) {
-                    Text("إلغاء")
+                    Text("إلغاء", style = MaterialTheme.typography.titleMedium)
                 }
 
                 Button(
@@ -621,15 +700,16 @@ fun AlarmEditorSheet(
                         onSave(entity)
                         onDismiss()
                     },
+                    colors = ButtonDefaults.buttonColors(containerColor = BlazeOrange),
                     modifier = Modifier
                         .weight(1.4f)
-                        .height(52.dp)
+                        .height(56.dp)
                         .testTag("save_alarm_button"),
-                    shape = RoundedCornerShape(16.dp)
+                    shape = RoundedCornerShape(18.dp)
                 ) {
-                    Icon(Icons.Filled.Check, contentDescription = null)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("حفظ المنبه")
+                    Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(24.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("حفظ المنبه", style = MaterialTheme.typography.titleMedium)
                 }
             }
         }
@@ -640,6 +720,7 @@ fun AlarmEditorSheet(
 private fun TimeUnitStepper(
     label: String,
     valueText: String,
+    accentColor: Color,
     onIncrement: () -> Unit,
     onDecrement: () -> Unit
 ) {
@@ -647,30 +728,42 @@ private fun TimeUnitStepper(
         IconButton(
             onClick = onIncrement,
             modifier = Modifier
-                .size(48.dp)
+                .size(56.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surface)
+                .background(accentColor.copy(alpha = 0.2f))
+                .border(1.dp, accentColor.copy(alpha = 0.55f), CircleShape)
         ) {
-            Icon(Icons.Filled.Add, contentDescription = "زيادة $label")
+            Icon(
+                imageVector = Icons.Filled.Add,
+                contentDescription = "زيادة $label",
+                tint = accentColor,
+                modifier = Modifier.size(28.dp)
+            )
         }
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = valueText,
             style = MaterialTheme.typography.displayMedium.copy(
-                fontSize = 44.sp,
+                fontSize = 52.sp,
                 fontWeight = FontWeight.Bold
             ),
             color = MaterialTheme.colorScheme.onSurface
         )
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         IconButton(
             onClick = onDecrement,
             modifier = Modifier
-                .size(48.dp)
+                .size(56.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surface)
+                .background(accentColor.copy(alpha = 0.2f))
+                .border(1.dp, accentColor.copy(alpha = 0.55f), CircleShape)
         ) {
-            Icon(Icons.Filled.Remove, contentDescription = "إنقاص $label")
+            Icon(
+                imageVector = Icons.Filled.Remove,
+                contentDescription = "إنقاص $label",
+                tint = accentColor,
+                modifier = Modifier.size(28.dp)
+            )
         }
     }
 }

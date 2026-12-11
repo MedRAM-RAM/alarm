@@ -3,6 +3,19 @@
   "name": "اصلح نظام التحديث الداخلي وايضا قم",
   "createdAt": "2026-12-11T10:08:56.992Z",
   "filename": "9f9bbd70-c7a5-480e-9f6d-bdab239aec5d.json",
-  "geminiStarted": false,
-  "messages": []
+  "geminiStarted": true,
+  "messages": [
+    {
+      "id": "c73ee8ab-8e76-4490-954a-a5d189882e29",
+      "role": "user",
+      "content": "اصلح نظام التحديث الداخلي وايضا قم بتجديد كلي للتطبيق بأجمل التصميمات مع الوان زاهية ومثير مع تكبير الرموز والازرار وغيرها مع حذف كل ما يتعلق بالطقس",
+      "status": "pending",
+      "model": "gemini-4-hydrogen-high",
+      "client_type": "gemini-bridge",
+      "parent_message_id": null,
+      "created_at": "2026-12-11T10:08:59.101Z",
+      "sender": "ios",
+      "is_cancelled": false
+    }
+  ]
 }

@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,16 +33,14 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Pattern
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Snooze
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -68,10 +66,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -91,8 +89,13 @@ import com.example.data.local.AlarmEntity
 import com.example.data.local.DismissMethod
 import com.example.data.local.PatternMode
 import com.example.ui.components.PatternLockCanvas
+import com.example.ui.theme.BlazeOrange
 import com.example.ui.theme.DangerRed
+import com.example.ui.theme.DawnAmber
+import com.example.ui.theme.SkyCyan
 import com.example.ui.theme.SuccessMint
+import com.example.ui.theme.SunriseCoral
+import com.example.ui.theme.VioletAccent
 import kotlinx.coroutines.delay
 import java.util.Calendar
 import kotlin.math.roundToInt
@@ -101,9 +104,6 @@ import kotlin.math.roundToInt
 fun AlarmRingingScreen(
     alarm: AlarmEntity,
     wordLanguage: String,
-    cachedTempC: Double?,
-    cachedCondition: String?,
-    cityName: String,
     isTestMode: Boolean,
     snoozeCount: Int = 0,
     onDismissCompleted: () -> Unit,
@@ -127,33 +127,23 @@ fun AlarmRingingScreen(
 
     val pulseTransition = rememberInfiniteTransition(label = "ring_pulse")
     val pulseScale by pulseTransition.animateFloat(
-        initialValue = 0.94f,
-        targetValue = 1.08f,
+        initialValue = 0.92f,
+        targetValue = 1.12f,
         animationSpec = infiniteRepeatable(
-            animation = tween(900),
+            animation = tween(850),
             repeatMode = RepeatMode.Reverse
         ),
         label = "pulse_scale"
     )
 
     val glowAlpha by pulseTransition.animateFloat(
-        initialValue = 0.18f,
-        targetValue = 0.42f,
+        initialValue = 0.24f,
+        targetValue = 0.52f,
         animationSpec = infiniteRepeatable(
-            animation = tween(2600),
+            animation = tween(2200),
             repeatMode = RepeatMode.Reverse
         ),
         label = "sunrise_glow"
-    )
-    val glowColor = MaterialTheme.colorScheme.primary
-
-    val bgGradient = Brush.verticalGradient(
-        colors = listOf(
-            MaterialTheme.colorScheme.background,
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
-            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.22f),
-            MaterialTheme.colorScheme.background
-        )
     )
 
     val remainingSnoozes = if (alarm.maxSnoozes == 0) {
@@ -166,78 +156,92 @@ fun AlarmRingingScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(bgGradient)
+            .drawBehind {
+                drawRect(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color(0xFF0A0D24),
+                            Color(0xFF21113D),
+                            Color(0xFF0A142B)
+                        )
+                    )
+                )
+                drawRect(
+                    Brush.radialGradient(
+                        colors = listOf(SunriseCoral.copy(alpha = glowAlpha), Color.Transparent),
+                        center = Offset(size.width * 0.5f, size.height * 0.95f),
+                        radius = size.height * 0.72f
+                    )
+                )
+                drawRect(
+                    Brush.radialGradient(
+                        colors = listOf(SkyCyan.copy(alpha = glowAlpha * 0.65f), Color.Transparent),
+                        center = Offset(size.width * 0.5f, size.height * 0.1f),
+                        radius = size.height * 0.55f
+                    )
+                )
+            }
             .statusBarsPadding()
             .navigationBarsPadding(),
         contentAlignment = Alignment.TopCenter
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .drawBehind {
-                    drawRect(
-                        Brush.radialGradient(
-                            colors = listOf(glowColor.copy(alpha = glowAlpha), Color.Transparent),
-                            center = Offset(size.width / 2f, size.height),
-                            radius = size.height * 0.75f
-                        )
-                    )
-                }
-        )
         Column(
             modifier = Modifier
                 .widthIn(max = 560.dp)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(horizontal = 20.dp, vertical = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (isTestMode) {
                 Surface(
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    shape = RoundedCornerShape(50.dp)
+                    color = SkyCyan.copy(alpha = 0.22f),
+                    shape = RoundedCornerShape(50.dp),
+                    border = BorderStroke(1.dp, SkyCyan.copy(alpha = 0.6f))
                 ) {
                     Text(
                         text = "وضع تجربة المنبه",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                        style = MaterialTheme.typography.labelLarge,
+                        color = SkyCyan,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp)
                     )
                 }
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
             }
 
-            // Pulsing Aurora Halo + Alarm Icon
+            // Enlarged Pulsing Aurora Halo + Alarm Icon
             Box(
-                modifier = Modifier.size(88.dp),
+                modifier = Modifier.size(108.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Box(
                     modifier = Modifier
-                        .size(86.dp)
+                        .size(104.dp)
                         .scale(pulseScale)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
-                        .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f), CircleShape)
+                        .background(SunriseCoral.copy(alpha = 0.2f))
+                        .border(2.dp, DawnAmber.copy(alpha = 0.5f), CircleShape)
                 )
                 Box(
                     modifier = Modifier
-                        .size(64.dp)
+                        .size(76.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
-                        .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape),
+                        .background(
+                            Brush.linearGradient(listOf(DawnAmber, SunriseCoral))
+                        )
+                        .border(2.dp, Color.White.copy(alpha = 0.7f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Alarm,
                         contentDescription = "المنبه يرن",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(32.dp)
+                        tint = Color.White,
+                        modifier = Modifier.size(42.dp)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             Row(
                 verticalAlignment = Alignment.Bottom,
@@ -245,82 +249,51 @@ fun AlarmRingingScreen(
             ) {
                 Text(
                     text = timeStr,
-                    style = MaterialTheme.typography.displayLarge.copy(fontSize = 62.sp),
-                    color = MaterialTheme.colorScheme.onBackground
+                    style = MaterialTheme.typography.displayLarge.copy(
+                        fontSize = 68.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = Color.White
                 )
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = periodStr,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = DawnAmber,
                     modifier = Modifier.padding(bottom = 10.dp)
                 )
             }
 
             Text(
                 text = alarm.label.ifBlank { "وقت الاستيقاظ!" },
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onBackground,
+                style = MaterialTheme.typography.headlineMedium,
+                color = Color.White,
                 textAlign = TextAlign.Center
             )
 
-            if (cachedTempC != null) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                    shape = RoundedCornerShape(50.dp),
-                    modifier = Modifier.border(
-                        1.dp,
-                        MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                        RoundedCornerShape(50.dp)
-                    )
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.WbSunny,
-                            contentDescription = "الطقس",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "$cityName • ${cachedTempC.roundToInt()}°C ${cachedCondition.orEmpty()}",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
+            Spacer(modifier = Modifier.height(22.dp))
 
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // Active Challenge Glass Card
+            // Active Challenge Card
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
                     .border(
-                        1.dp,
+                        1.5.dp,
                         Brush.linearGradient(
-                            colors = listOf(
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
-                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f)
-                            )
+                            colors = listOf(DawnAmber.copy(alpha = 0.75f), SkyCyan.copy(alpha = 0.75f))
                         ),
                         MaterialTheme.shapes.large
                     ),
                 shape = MaterialTheme.shapes.large,
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
                 ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+                elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(20.dp),
+                        .padding(22.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     when (alarm.getDismissMethodEnum()) {
@@ -351,23 +324,28 @@ fun AlarmRingingScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(22.dp))
 
             OutlinedButton(
                 onClick = onSnooze,
                 enabled = canSnooze,
+                border = BorderStroke(
+                    1.5.dp,
+                    if (canSnooze) SkyCyan.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.2f)
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
+                    .height(60.dp)
                     .testTag("snooze_button"),
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(18.dp)
             ) {
                 Icon(
                     imageVector = Icons.Filled.Snooze,
                     contentDescription = "غفوة",
-                    modifier = Modifier.size(20.dp)
+                    tint = if (canSnooze) SkyCyan else Color.White.copy(alpha = 0.5f),
+                    modifier = Modifier.size(24.dp)
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(10.dp))
                 Text(
                     text = when {
                         isTestMode -> "إغلاق التجربة"
@@ -375,7 +353,8 @@ fun AlarmRingingScreen(
                         alarm.maxSnoozes == 0 -> "غفوة (${alarm.snoozeMinutes} دقائق)"
                         else -> "غفوة (${alarm.snoozeMinutes} د • متبقي $remainingSnoozes)"
                     },
-                    style = MaterialTheme.typography.titleSmall
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (canSnooze) Color.White else Color.White.copy(alpha = 0.5f)
                 )
             }
         }
@@ -406,26 +385,28 @@ private fun RandomWordChallengeSection(
 
     Text(
         text = "اكتب الكلمة العشوائية لإغلاق المنبه",
-        style = MaterialTheme.typography.titleMedium,
+        style = MaterialTheme.typography.titleLarge,
         color = MaterialTheme.colorScheme.onSurface
     )
     Spacer(modifier = Modifier.height(4.dp))
     Text(
         text = "أدخل الأحرف مطابقةً تماماً كما تظهر أدناه",
-        style = MaterialTheme.typography.bodySmall,
+        style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
     Spacer(modifier = Modifier.height(16.dp))
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, DawnAmber.copy(alpha = 0.45f), MaterialTheme.shapes.medium),
         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
         shape = MaterialTheme.shapes.medium
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 18.dp),
+                .padding(horizontal = 16.dp, vertical = 20.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -445,7 +426,7 @@ private fun RandomWordChallengeSection(
             Text(
                 text = annotated,
                 style = MaterialTheme.typography.headlineLarge.copy(
-                    fontSize = 28.sp,
+                    fontSize = 30.sp,
                     letterSpacing = 1.sp
                 ),
                 modifier = Modifier.weight(1f),
@@ -457,12 +438,15 @@ private fun RandomWordChallengeSection(
                     userInput = ""
                     isError = false
                 },
-                modifier = Modifier.testTag("refresh_word_button")
+                modifier = Modifier
+                    .size(48.dp)
+                    .testTag("refresh_word_button")
             ) {
                 Icon(
                     imageVector = Icons.Filled.Refresh,
                     contentDescription = "تبديل الكلمة",
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(26.dp)
                 )
             }
         }
@@ -480,13 +464,13 @@ private fun RandomWordChallengeSection(
         progress = { progress },
         modifier = Modifier
             .fillMaxWidth()
-            .height(6.dp)
+            .height(8.dp)
             .clip(RoundedCornerShape(50.dp)),
         color = SuccessMint,
         trackColor = MaterialTheme.colorScheme.surfaceVariant
     )
 
-    Spacer(modifier = Modifier.height(14.dp))
+    Spacer(modifier = Modifier.height(16.dp))
 
     OutlinedTextField(
         value = userInput,
@@ -518,12 +502,12 @@ private fun RandomWordChallengeSection(
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = "الكلمة غير مطابقة، حاول مرة أخرى",
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyMedium,
             color = DangerRed
         )
     }
 
-    Spacer(modifier = Modifier.height(14.dp))
+    Spacer(modifier = Modifier.height(16.dp))
 
     Button(
         onClick = {
@@ -533,15 +517,16 @@ private fun RandomWordChallengeSection(
                 isError = true
             }
         },
+        colors = ButtonDefaults.buttonColors(containerColor = BlazeOrange),
         modifier = Modifier
             .fillMaxWidth()
-            .height(52.dp)
+            .height(58.dp)
             .testTag("verify_word_button"),
-        shape = RoundedCornerShape(14.dp)
+        shape = RoundedCornerShape(16.dp)
     ) {
-        Icon(Icons.Filled.CheckCircle, contentDescription = null)
+        Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(24.dp))
         Spacer(modifier = Modifier.width(8.dp))
-        Text("تأكيد وإيقاف المنبه", style = MaterialTheme.typography.titleSmall)
+        Text("تأكيد وإيقاف المنبه", style = MaterialTheme.typography.titleMedium)
     }
 }
 
@@ -584,7 +569,7 @@ private fun PatternChallengeSection(
                 } else {
                     "تتبّع النمط الظاهر على الشبكة"
                 },
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
@@ -599,23 +584,23 @@ private fun PatternChallengeSection(
                 Icon(
                     imageVector = Icons.Filled.Visibility,
                     contentDescription = "إظهار النمط",
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(22.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
-                Text(if (showHint) "إخفاء" else "تلميح")
+                Text(if (showHint) "إخفاء" else "تلميح", style = MaterialTheme.typography.labelLarge)
             }
         }
     }
 
-    Spacer(modifier = Modifier.height(12.dp))
+    Spacer(modifier = Modifier.height(14.dp))
 
     Box(
         modifier = Modifier
-            .widthIn(max = 270.dp)
+            .widthIn(max = 285.dp)
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-            .padding(8.dp)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+            .padding(10.dp)
             .testTag("alarm_pattern_grid")
     ) {
         PatternLockCanvas(
@@ -635,7 +620,7 @@ private fun PatternChallengeSection(
         )
     }
 
-    Spacer(modifier = Modifier.height(8.dp))
+    Spacer(modifier = Modifier.height(10.dp))
 
     AnimatedContent(targetState = Triple(isSuccess, isError, targetPattern.size), label = "pattern_status") { (ok, err, size) ->
         Text(
@@ -663,34 +648,36 @@ private fun MathChallengeSection(onSolved: () -> Unit) {
 
     Text(
         text = "حل المسألة الحسابية",
-        style = MaterialTheme.typography.titleMedium
+        style = MaterialTheme.typography.titleLarge
     )
-    Spacer(modifier = Modifier.height(12.dp))
+    Spacer(modifier = Modifier.height(14.dp))
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, VioletAccent.copy(alpha = 0.5f), MaterialTheme.shapes.medium),
+        color = VioletAccent.copy(alpha = 0.16f),
         shape = MaterialTheme.shapes.medium
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(18.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
                 text = problem.expression,
                 style = MaterialTheme.typography.displaySmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer
+                color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = input.ifEmpty { "؟" },
                 style = MaterialTheme.typography.headlineLarge,
-                color = if (isError) DangerRed else MaterialTheme.colorScheme.primary
+                color = if (isError) DangerRed else DawnAmber
             )
         }
     }
 
-    Spacer(modifier = Modifier.height(14.dp))
+    Spacer(modifier = Modifier.height(16.dp))
 
     val rows = listOf(
         listOf("1", "2", "3"),
@@ -699,11 +686,11 @@ private fun MathChallengeSection(onSolved: () -> Unit) {
         listOf("DEL", "0", "OK")
     )
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         rows.forEach { row ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 row.forEach { key ->
                     val isOk = key == "OK"
@@ -711,8 +698,8 @@ private fun MathChallengeSection(onSolved: () -> Unit) {
                     Surface(
                         modifier = Modifier
                             .weight(1f)
-                            .height(52.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                            .height(60.dp)
+                            .clip(RoundedCornerShape(16.dp))
                             .clickable {
                                 when {
                                     isDel -> {
@@ -739,27 +726,29 @@ private fun MathChallengeSection(onSolved: () -> Unit) {
                                 }
                             },
                         color = when {
-                            isOk -> MaterialTheme.colorScheme.primary
-                            isDel -> MaterialTheme.colorScheme.errorContainer
+                            isOk -> SuccessMint
+                            isDel -> DangerRed.copy(alpha = 0.25f)
                             else -> MaterialTheme.colorScheme.surfaceVariant
                         },
-                        shape = RoundedCornerShape(14.dp)
+                        shape = RoundedCornerShape(16.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             when {
                                 isDel -> Icon(
                                     imageVector = Icons.AutoMirrored.Filled.Backspace,
                                     contentDescription = "مسح",
-                                    tint = MaterialTheme.colorScheme.onErrorContainer
+                                    tint = DangerRed,
+                                    modifier = Modifier.size(26.dp)
                                 )
                                 isOk -> Icon(
                                     imageVector = Icons.Filled.CheckCircle,
                                     contentDescription = "تأكيد",
-                                    tint = MaterialTheme.colorScheme.onPrimary
+                                    tint = Color(0xFF002418),
+                                    modifier = Modifier.size(28.dp)
                                 )
                                 else -> Text(
                                     text = key,
-                                    style = MaterialTheme.typography.titleLarge,
+                                    style = MaterialTheme.typography.headlineSmall,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
@@ -778,29 +767,31 @@ private fun TapChallengeSection(onSolved: () -> Unit) {
 
     Text(
         text = "تحدي النقر المتتابع",
-        style = MaterialTheme.typography.titleMedium
+        style = MaterialTheme.typography.titleLarge
     )
     Text(
         text = "اضغط $totalTaps مرات متتالية لتنشيط استيقاظك",
-        style = MaterialTheme.typography.bodySmall,
+        style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
-    Spacer(modifier = Modifier.height(16.dp))
+    Spacer(modifier = Modifier.height(18.dp))
 
     Text(
         text = "$taps / $totalTaps",
-        style = MaterialTheme.typography.displaySmall,
-        color = MaterialTheme.colorScheme.primary
+        style = MaterialTheme.typography.displayMedium,
+        color = SunriseCoral
     )
     Spacer(modifier = Modifier.height(10.dp))
     LinearProgressIndicator(
         progress = { taps / totalTaps.toFloat() },
+        color = SunriseCoral,
+        trackColor = MaterialTheme.colorScheme.surfaceVariant,
         modifier = Modifier
             .fillMaxWidth()
-            .height(8.dp)
+            .height(10.dp)
             .clip(RoundedCornerShape(50.dp))
     )
-    Spacer(modifier = Modifier.height(18.dp))
+    Spacer(modifier = Modifier.height(20.dp))
 
     Button(
         onClick = {
@@ -810,21 +801,22 @@ private fun TapChallengeSection(onSolved: () -> Unit) {
             }
         },
         modifier = Modifier
-            .size(120.dp)
+            .size(144.dp)
             .testTag("tap_challenge_button"),
         shape = CircleShape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.primary
+            containerColor = SunriseCoral
         )
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(
                 imageVector = Icons.Filled.TouchApp,
                 contentDescription = "اضغط هنا",
-                modifier = Modifier.size(36.dp)
+                tint = Color.White,
+                modifier = Modifier.size(46.dp)
             )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text("اضغط", style = MaterialTheme.typography.titleMedium)
+            Spacer(modifier = Modifier.height(6.dp))
+            Text("اضغط", style = MaterialTheme.typography.titleLarge, color = Color.White)
         }
     }
 }
@@ -833,13 +825,13 @@ private fun TapChallengeSection(onSolved: () -> Unit) {
 private fun SlideToDismissSection(onSolved: () -> Unit) {
     var trackWidthPx by remember { mutableFloatStateOf(1f) }
     var dragOffsetPx by remember { mutableFloatStateOf(0f) }
-    val thumbSizeDp = 56.dp
+    val thumbSizeDp = 64.dp
 
     Text(
         text = "اسحب للإيقاف",
-        style = MaterialTheme.typography.titleMedium
+        style = MaterialTheme.typography.titleLarge
     )
-    Spacer(modifier = Modifier.height(16.dp))
+    Spacer(modifier = Modifier.height(18.dp))
 
     androidx.compose.runtime.CompositionLocalProvider(
         androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr
@@ -847,28 +839,29 @@ private fun SlideToDismissSection(onSolved: () -> Unit) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(64.dp)
+                .height(72.dp)
                 .clip(RoundedCornerShape(50.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
+                .border(1.5.dp, SuccessMint.copy(alpha = 0.5f), RoundedCornerShape(50.dp))
                 .onSizeChanged { size -> trackWidthPx = size.width.toFloat() }
                 .padding(4.dp),
             contentAlignment = Alignment.CenterStart
         ) {
             Text(
                 text = "اسحب لإغلاق المنبه",
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.align(Alignment.Center)
             )
 
-            val maxDrag = (trackWidthPx - 160f).coerceAtLeast(100f)
+            val maxDrag = (trackWidthPx - 180f).coerceAtLeast(100f)
 
             Box(
                 modifier = Modifier
                     .offset { IntOffset(dragOffsetPx.roundToInt(), 0) }
                     .size(thumbSizeDp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary)
+                    .background(Brush.linearGradient(listOf(SuccessMint, SkyCyan)))
                     .pointerInput(maxDrag) {
                         detectHorizontalDragGestures(
                             onDragEnd = {
@@ -889,7 +882,8 @@ private fun SlideToDismissSection(onSolved: () -> Unit) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                     contentDescription = "اسحب للإيقاف",
-                    tint = MaterialTheme.colorScheme.onPrimary
+                    tint = Color(0xFF002418),
+                    modifier = Modifier.size(30.dp)
                 )
             }
         }

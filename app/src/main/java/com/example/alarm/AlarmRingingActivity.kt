@@ -63,70 +63,65 @@ class AlarmRingingActivity : ComponentActivity() {
                 androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl
             ) {
                 FajrAlarmTheme(darkTheme = prefs.isDarkTheme) {
-                if (ready) {
-                    val activeAlarm = loadedAlarm ?: AlarmEntity(
-                        id = 0,
-                        hour = 6,
-                        minute = 30,
-                        label = "تجربة المنبه",
-                        dismissMethod = DismissMethod.WORD.name,
-                        wordDifficulty = WordDifficulty.MEDIUM.name,
-                        patternMode = PatternMode.RANDOM_TRACE.name
-                    )
+                    if (ready) {
+                        val activeAlarm = loadedAlarm ?: AlarmEntity(
+                            id = 0,
+                            hour = 6,
+                            minute = 30,
+                            label = "تجربة المنبه",
+                            dismissMethod = DismissMethod.WORD.name,
+                            wordDifficulty = WordDifficulty.MEDIUM.name,
+                            patternMode = PatternMode.RANDOM_TRACE.name
+                        )
 
-                    AlarmRingingScreen(
-                        alarm = activeAlarm,
-                        wordLanguage = prefs.wordLanguage,
-                        cachedTempC = prefs.cachedTempC,
-                        cachedCondition = prefs.cachedWeatherCode?.let {
-                            com.example.data.weather.WmoWeatherMapper.toArabicCondition(it)
-                        },
-                        cityName = prefs.cityName,
-                        isTestMode = isTest,
-                        snoozeCount = snoozeCount,
-                        onDismissCompleted = {
-                            val durationSec = ((System.currentTimeMillis() - startMillis) / 1000L).toInt()
-                                .coerceAtLeast(1)
-                            lifecycleScope.launch {
-                                if (!isTest) {
-                                    app.container.alarmRepository.recordWakeHistory(
-                                        alarmLabel = activeAlarm.label,
-                                        dismissMethod = activeAlarm.dismissMethod,
-                                        snoozeCount = snoozeCount,
-                                        challengeDurationSeconds = durationSec
-                                    )
-                                }
-                                if (!isTest && activeAlarm.id > 0) {
-                                    if (activeAlarm.repeatDaysBitmask == 0) {
-                                        app.container.alarmRepository.toggleAlarm(activeAlarm, false)
-                                    } else {
-                                        app.container.alarmRepository.clearSkipNext(activeAlarm)
+                        AlarmRingingScreen(
+                            alarm = activeAlarm,
+                            wordLanguage = prefs.wordLanguage,
+                            isTestMode = isTest,
+                            snoozeCount = snoozeCount,
+                            onDismissCompleted = {
+                                val durationSec = ((System.currentTimeMillis() - startMillis) / 1000L).toInt()
+                                    .coerceAtLeast(1)
+                                lifecycleScope.launch {
+                                    if (!isTest) {
+                                        app.container.alarmRepository.recordWakeHistory(
+                                            alarmLabel = activeAlarm.label,
+                                            dismissMethod = activeAlarm.dismissMethod,
+                                            snoozeCount = snoozeCount,
+                                            challengeDurationSeconds = durationSec
+                                        )
                                     }
+                                    if (!isTest && activeAlarm.id > 0) {
+                                        if (activeAlarm.repeatDaysBitmask == 0) {
+                                            app.container.alarmRepository.toggleAlarm(activeAlarm, false)
+                                        } else {
+                                            app.container.alarmRepository.clearSkipNext(activeAlarm)
+                                        }
+                                    }
+                                    stopRingingService()
+                                    finish()
                                 }
-                                stopRingingService()
-                                finish()
-                            }
-                        },
-                        onSnooze = {
-                            if (isTest || activeAlarm.id <= 0) {
-                                stopRingingService()
-                                finish()
-                            } else {
-                                val snoozeIntent = Intent(this, AlarmRingingService::class.java).apply {
-                                    action = AlarmRingingService.ACTION_SNOOZE_ALARM
-                                    putExtra(AlarmReceiver.EXTRA_ALARM_ID, activeAlarm.id)
-                                    putExtra(
-                                        AlarmRingingService.EXTRA_SNOOZE_MINUTES,
-                                        activeAlarm.snoozeMinutes
-                                    )
+                            },
+                            onSnooze = {
+                                if (isTest || activeAlarm.id <= 0) {
+                                    stopRingingService()
+                                    finish()
+                                } else {
+                                    val snoozeIntent = Intent(this, AlarmRingingService::class.java).apply {
+                                        action = AlarmRingingService.ACTION_SNOOZE_ALARM
+                                        putExtra(AlarmReceiver.EXTRA_ALARM_ID, activeAlarm.id)
+                                        putExtra(
+                                            AlarmRingingService.EXTRA_SNOOZE_MINUTES,
+                                            activeAlarm.snoozeMinutes
+                                        )
+                                    }
+                                    startService(snoozeIntent)
+                                    finish()
                                 }
-                                startService(snoozeIntent)
-                                finish()
                             }
-                        }
-                    )
+                        )
+                    }
                 }
-            }
             }
         }
     }
