@@ -96,14 +96,15 @@ fun computeWakeStats(
     cal.set(Calendar.SECOND, 0)
     cal.set(Calendar.MILLISECOND, 0)
     val todayStart = cal.timeInMillis
-    val oneDayMillis = 24 * 60 * 60 * 1000L
-
     // Compute consecutive wake-up streak ending today (or yesterday if not yet woken today)
     var streak = 0
-    var cursor = if (dayCounts.containsKey(todayStart)) todayStart else todayStart - oneDayMillis
-    while (dayCounts.containsKey(cursor)) {
+    cal.timeInMillis = todayStart
+    if (!dayCounts.containsKey(todayStart)) {
+        cal.add(Calendar.DAY_OF_YEAR, -1)
+    }
+    while (dayCounts.containsKey(cal.timeInMillis)) {
         streak += 1
-        cursor -= oneDayMillis
+        cal.add(Calendar.DAY_OF_YEAR, -1)
     }
 
     // Build last 7 days histogram from oldest to today
