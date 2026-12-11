@@ -9,14 +9,12 @@ import com.example.data.local.WordDifficulty
 import com.example.data.local.PatternMode
 import com.example.data.local.SoundPreset
 import com.example.data.local.WakeHistoryEntity
-import com.example.data.weather.HourlyWeatherSlot
-import com.example.data.weather.WeatherUiModel
 import com.example.ui.AlarmListFilter
 import com.example.ui.computeWakeStats
 import com.example.ui.filteredBy
+import com.example.update.AppUpdater
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Calendar
@@ -311,16 +309,15 @@ class ExampleUnitTest {
 
 
     @Test
-    fun weatherConditionMapper_handlesClearCloudyAndStormCodes() {
-        assertEquals("سماء صافية", com.example.data.weather.WmoWeatherMapper.toArabicCondition(0))
-        assertEquals("غائم جزئياً", com.example.data.weather.WmoWeatherMapper.toArabicCondition(2))
-        assertEquals("عاصفة رعدية", com.example.data.weather.WmoWeatherMapper.toArabicCondition(95))
-    }
-
-    @Test
-    fun weatherConditionMapper_usesSafeFallbackForUnknownCodes() {
-        assertEquals("معتدل", com.example.data.weather.WmoWeatherMapper.toArabicCondition(-1))
-        assertEquals("معتدل", com.example.data.weather.WmoWeatherMapper.toArabicCondition(999))
+    fun appUpdater_isNewerVersionComparesSemanticAndPrereleaseVersions() {
+        assertTrue(AppUpdater.isNewerVersion("1.0.18", "1.0.17"))
+        assertTrue(AppUpdater.isNewerVersion("v1.1.0", "1.0.17"))
+        assertFalse(AppUpdater.isNewerVersion("1.0.17", "1.0.17"))
+        assertFalse(AppUpdater.isNewerVersion("1.0.16", "1.0.17"))
+        assertTrue(AppUpdater.isNewerVersion("1.0.18", "1.0.18-beta.1"))
+        assertFalse(AppUpdater.isNewerVersion("1.0.18-beta.1", "1.0.18"))
+        assertTrue(AppUpdater.isNewerVersion("1.0.18-beta.2", "1.0.18-beta.1"))
+        assertTrue(AppUpdater.isNewerVersion("1.0.18-beta.10", "1.0.18-beta.2"))
     }
 
 
@@ -419,39 +416,6 @@ class ExampleUnitTest {
         assertEquals(0, low.maxSnoozes)
         assertEquals(0L, low.skippedUntilMillis)
         assertEquals(10, high.maxSnoozes)
-    }
-
-    @Test
-    fun weatherForecastForTimestamp_roundsHalfHourAndReturnsMatchingSlot() {
-        val weather = WeatherUiModel(
-            cityName = "الرياض",
-            temperatureC = 25.0,
-            feelsLikeC = 25.0,
-            weatherCode = 0,
-            conditionAr = "سماء صافية",
-            highC = 30.0,
-            lowC = 18.0,
-            windKmh = 10.0,
-            humidityPercent = 30,
-            hourlySlots = listOf(
-                HourlyWeatherSlot("2026-05-11T06:00", 19.5, 1),
-                HourlyWeatherSlot("2026-05-11T07:00", 21.0, 0)
-            ),
-            updatedMillis = 0L
-        )
-
-        val triggerAt0630 = Calendar.getInstance().apply {
-            set(2026, Calendar.MAY, 11, 6, 30, 0)
-            set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
-        val matched = weather.forecastForTimestamp(triggerAt0630)
-        assertEquals(21.0, matched?.temperatureC ?: -1.0, 0.01)
-
-        val missingDay = Calendar.getInstance().apply {
-            set(2026, Calendar.MAY, 15, 6, 0, 0)
-            set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
-        assertNull(weather.forecastForTimestamp(missingDay))
     }
 
     @Test

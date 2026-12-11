@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.BrightnessLow
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -50,20 +50,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alarm.AlarmScheduler
 import com.example.ui.NextAlarmInfo
-import com.example.ui.WeatherLoadState
 import com.example.ui.theme.DawnAmber
 import com.example.ui.theme.SkyCyan
+import com.example.ui.theme.SunriseCoral
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
-import kotlin.math.roundToInt
 
 @Composable
 fun NightstandScreen(
     nextAlarm: NextAlarmInfo?,
-    weatherState: WeatherLoadState,
     onClose: () -> Unit
 ) {
     BackHandler { onClose() }
@@ -89,14 +87,8 @@ fun NightstandScreen(
         SimpleDateFormat("EEEE، d MMMM", Locale("ar")).format(Date(nowMillis))
     }
 
-    val activeWeather = when (weatherState) {
-        is WeatherLoadState.Success -> weatherState.data
-        is WeatherLoadState.Error -> weatherState.fallback
-        WeatherLoadState.Loading -> null
-    }
-
     val contentAlpha by animateFloatAsState(
-        targetValue = if (isDimmed) 0.35f else 0.96f,
+        targetValue = if (isDimmed) 0.35f else 0.98f,
         label = "nightstand_alpha"
     )
 
@@ -115,7 +107,7 @@ fun NightstandScreen(
             .padding(24.dp)
             .testTag("nightstand_screen")
     ) {
-        // Top bar with mode badge & close button
+        // Top bar with mode badge & enlarged close button
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -129,12 +121,12 @@ fun NightstandScreen(
                     imageVector = Icons.Filled.Bedtime,
                     contentDescription = null,
                     tint = DawnAmber,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(24.dp)
                 )
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "وضع الساعة الليلية",
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     color = DawnAmber
                 )
             }
@@ -142,15 +134,17 @@ fun NightstandScreen(
             IconButton(
                 onClick = onClose,
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(54.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF141820))
+                    .background(Color(0xFF171E30))
+                    .border(1.5.dp, SunriseCoral.copy(alpha = 0.6f), CircleShape)
                     .testTag("close_nightstand_button")
             ) {
                 Icon(
                     imageVector = Icons.Filled.Close,
                     contentDescription = "إغلاق الساعة الليلية",
-                    tint = Color.White
+                    tint = Color.White,
+                    modifier = Modifier.size(28.dp)
                 )
             }
         }
@@ -166,78 +160,56 @@ fun NightstandScreen(
                 Text(
                     text = timeStr,
                     style = MaterialTheme.typography.displayLarge.copy(
-                        fontSize = 86.sp,
+                        fontSize = 96.sp,
+                        lineHeight = 100.sp,
                         fontWeight = FontWeight.Bold
                     ),
                     color = DawnAmber
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(10.dp))
                 Text(
                     text = periodStr,
                     style = MaterialTheme.typography.headlineMedium,
-                    color = DawnAmber.copy(alpha = 0.8f),
-                    modifier = Modifier.padding(bottom = 16.dp)
+                    color = SunriseCoral,
+                    modifier = Modifier.padding(bottom = 18.dp)
                 )
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             Text(
                 text = dateLabel,
-                style = MaterialTheme.typography.titleMedium,
-                color = Color.White.copy(alpha = 0.72f)
+                style = MaterialTheme.typography.titleLarge,
+                color = Color.White.copy(alpha = 0.8f)
             )
 
-            Spacer(modifier = Modifier.height(22.dp))
-
-            if (activeWeather != null) {
-                Surface(
-                    color = Color(0xFF111622),
-                    shape = RoundedCornerShape(50.dp),
-                    modifier = Modifier.border(1.dp, Color(0xFF243047), RoundedCornerShape(50.dp))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.WbSunny,
-                            contentDescription = null,
-                            tint = SkyCyan,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "${activeWeather.cityName} • ${activeWeather.temperatureC.roundToInt()}°C • ${activeWeather.conditionAr}",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = Color.White.copy(alpha = 0.86f)
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(12.dp))
-            }
+            Spacer(modifier = Modifier.height(26.dp))
 
             Surface(
-                color = Color(0xFF121826),
-                shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.border(1.dp, Color(0xFF28344E), RoundedCornerShape(18.dp))
+                color = Color(0xFF11182C),
+                shape = RoundedCornerShape(22.dp),
+                modifier = Modifier.border(
+                    1.5.dp,
+                    Brush.linearGradient(listOf(DawnAmber.copy(alpha = 0.6f), SkyCyan.copy(alpha = 0.6f))),
+                    RoundedCornerShape(22.dp)
+                )
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                    modifier = Modifier.padding(horizontal = 22.dp, vertical = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Alarm,
                         contentDescription = null,
                         tint = DawnAmber,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(28.dp)
                     )
-                    Spacer(modifier = Modifier.width(10.dp))
+                    Spacer(modifier = Modifier.width(12.dp))
                     if (nextAlarm != null) {
                         Column {
                             Text(
                                 text = "الاستيقاظ القادم: ${nextAlarm.timeText} ${nextAlarm.periodText}",
-                                style = MaterialTheme.typography.titleSmall,
+                                style = MaterialTheme.typography.titleMedium,
                                 color = Color.White
                             )
                             Text(
@@ -245,15 +217,15 @@ fun NightstandScreen(
                                     nextAlarm.alarm.label.takeIf { it.isNotBlank() },
                                     nextAlarm.remainingText
                                 ).joinToString(" • "),
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodyMedium,
                                 color = SkyCyan
                             )
                         }
                     } else {
                         Text(
                             text = "لا يوجد منبه مفعّل حالياً",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.7f)
+                            style = MaterialTheme.typography.titleSmall,
+                            color = Color.White.copy(alpha = 0.78f)
                         )
                     }
                 }
@@ -264,19 +236,19 @@ fun NightstandScreen(
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .alpha(if (isDimmed) 0.25f else 0.58f),
+                .alpha(if (isDimmed) 0.25f else 0.68f),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
                 imageVector = Icons.Filled.BrightnessLow,
                 contentDescription = null,
                 tint = Color.White,
-                modifier = Modifier.size(15.dp)
+                modifier = Modifier.size(20.dp)
             )
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = if (isDimmed) "اضغط لرفع السطوع" else "اضغط في أي مكان لخفت الإضاءة",
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelLarge,
                 color = Color.White
             )
         }

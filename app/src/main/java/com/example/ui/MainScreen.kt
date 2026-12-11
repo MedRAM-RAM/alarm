@@ -17,35 +17,49 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,6 +69,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -71,11 +87,13 @@ import androidx.navigation.compose.rememberNavController
 import com.example.R
 import com.example.data.local.AlarmEntity
 import com.example.ui.components.AlarmEditorSheet
-import com.example.ui.components.CityPickerDialog
 import com.example.ui.screens.AlarmsScreen
 import com.example.ui.screens.NightstandScreen
 import com.example.ui.screens.SleepCalculatorScreen
 import com.example.ui.screens.StatsAndSettingsScreen
+import com.example.ui.theme.BlazeOrange
+import com.example.ui.theme.DawnAmber
+import com.example.ui.theme.SunriseCoral
 import kotlinx.coroutines.launch
 
 const val ROUTE_ALARMS = "alarms"
@@ -98,16 +116,12 @@ fun MainScreen(viewModel: AlarmViewModel) {
 
     val alarms by viewModel.alarms.collectAsStateWithLifecycle()
     val nextAlarm by viewModel.nextAlarmInfo.collectAsStateWithLifecycle()
-    val weatherState by viewModel.weatherState.collectAsStateWithLifecycle()
     val userPrefs by viewModel.userPrefs.collectAsStateWithLifecycle()
     val wakeHistory by viewModel.wakeHistory.collectAsStateWithLifecycle()
     val wakeStats by viewModel.wakeStats.collectAsStateWithLifecycle()
-    val citySearchResults by viewModel.citySearchResults.collectAsStateWithLifecycle()
-    val isSearchingCities by viewModel.isSearchingCities.collectAsStateWithLifecycle()
 
     var showEditorSheet by remember { mutableStateOf(false) }
     var editingAlarm by remember { mutableStateOf<AlarmEntity?>(null) }
-    var showCityPicker by remember { mutableStateOf(false) }
     var showNightstand by remember { mutableStateOf(false) }
     var canScheduleExactAlarms by remember {
         mutableStateOf(
@@ -126,18 +140,6 @@ fun MainScreen(viewModel: AlarmViewModel) {
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { }
-
-    val locationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            viewModel.detectDeviceLocation()
-        } else {
-            coroutineScope.launch {
-                snackbarHostState.showSnackbar("يمكنك اختيار مدينتك يدوياً من القائمة")
-            }
-        }
-    }
 
     LaunchedEffect(Unit) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -175,29 +177,55 @@ fun MainScreen(viewModel: AlarmViewModel) {
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                            .padding(horizontal = 16.dp, vertical = 10.dp)
+                            .border(
+                                1.5.dp,
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+                                RoundedCornerShape(20.dp)
+                            ),
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
+                        )
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(
-                                text = "فعّل المنبهات الدقيقة لضمان أفضل دقة لمواعيد الرنين",
-                                style = MaterialTheme.typography.bodySmall,
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.weight(1f)
-                            )
-                            TextButton(
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.NotificationsActive,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(26.dp)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = "فعّل المنبهات الدقيقة لضمان دقة الرنين",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Button(
                                 onClick = {
                                     val settingsIntent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
                                         data = Uri.parse("package:${context.packageName}")
                                     }
                                     exactAlarmPermissionLauncher.launch(settingsIntent)
-                                }
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary
+                                )
                             ) {
-                                Text("تفعيل")
+                                Text("تفعيل", style = MaterialTheme.typography.labelLarge)
                             }
                         }
                     }
@@ -214,19 +242,39 @@ fun MainScreen(viewModel: AlarmViewModel) {
                             editingAlarm = null
                             showEditorSheet = true
                         },
-                        icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                        text = { Text(stringResource(R.string.add_alarm)) },
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.testTag("add_alarm_fab")
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Filled.Add,
+                                contentDescription = null,
+                                modifier = Modifier.size(30.dp)
+                            )
+                        },
+                        text = {
+                            Text(
+                                text = stringResource(R.string.add_alarm),
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                        },
+                        shape = RoundedCornerShape(22.dp),
+                        containerColor = BlazeOrange,
+                        contentColor = Color.White,
+                        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 10.dp),
+                        modifier = Modifier
+                            .height(62.dp)
+                            .border(
+                                1.5.dp,
+                                Brush.linearGradient(listOf(DawnAmber, SunriseCoral)),
+                                RoundedCornerShape(22.dp)
+                            )
+                            .testTag("add_alarm_fab")
                     )
                 }
             },
             bottomBar = {
                 if (!useRail) {
                     NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-                        tonalElevation = 12.dp
+                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.98f),
+                        tonalElevation = 16.dp
                     ) {
                         tabs.forEach { tab ->
                             val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
@@ -244,10 +292,23 @@ fun MainScreen(viewModel: AlarmViewModel) {
                                 icon = {
                                     Icon(
                                         imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = stringResource(tab.labelRes)
+                                        contentDescription = stringResource(tab.labelRes),
+                                        modifier = Modifier.size(28.dp)
                                     )
                                 },
-                                label = { Text(stringResource(tab.labelRes)) }
+                                label = {
+                                    Text(
+                                        text = stringResource(tab.labelRes),
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             )
                         }
                     }
@@ -260,7 +321,9 @@ fun MainScreen(viewModel: AlarmViewModel) {
                     .padding(innerPadding)
             ) {
                 if (useRail) {
-                    NavigationRail {
+                    NavigationRail(
+                        containerColor = MaterialTheme.colorScheme.surface
+                    ) {
                         tabs.forEach { tab ->
                             val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
                             NavigationRailItem(
@@ -277,10 +340,21 @@ fun MainScreen(viewModel: AlarmViewModel) {
                                 icon = {
                                     Icon(
                                         imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = stringResource(tab.labelRes)
+                                        contentDescription = stringResource(tab.labelRes),
+                                        modifier = Modifier.size(28.dp)
                                     )
                                 },
-                                label = { Text(stringResource(tab.labelRes)) }
+                                label = {
+                                    Text(
+                                        text = stringResource(tab.labelRes),
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                },
+                                colors = NavigationRailItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer
+                                )
                             )
                         }
                     }
@@ -299,13 +373,9 @@ fun MainScreen(viewModel: AlarmViewModel) {
                         AlarmsScreen(
                             alarms = alarms,
                             nextAlarm = nextAlarm,
-                            weatherState = weatherState,
-                            cityName = userPrefs.cityName,
                             isDarkTheme = userPrefs.isDarkTheme,
                             onToggleTheme = { viewModel.setDarkTheme(!userPrefs.isDarkTheme) },
                             onOpenNightstand = { showNightstand = true },
-                            onRefreshWeather = { viewModel.refreshCurrentWeather() },
-                            onOpenCityPicker = { showCityPicker = true },
                             onAddAlarm = {
                                 editingAlarm = null
                                 showEditorSheet = true
@@ -320,7 +390,9 @@ fun MainScreen(viewModel: AlarmViewModel) {
                             onToggleAllAlarms = { enabled ->
                                 viewModel.setAllAlarmsEnabled(enabled)
                                 coroutineScope.launch {
-                                    snackbarHostState.showSnackbar(if (enabled) "تم تفعيل جميع المنبهات" else "تم إيقاف جميع المنبهات")
+                                    snackbarHostState.showSnackbar(
+                                        if (enabled) "تم تفعيل جميع المنبهات" else "تم إيقاف جميع المنبهات"
+                                    )
                                 }
                             },
                             onDuplicateAlarm = { alarm ->
@@ -381,8 +453,8 @@ fun MainScreen(viewModel: AlarmViewModel) {
                             onClearHistory = { viewModel.clearHistory() },
                             onToggleAutoUpdates = { viewModel.setAutoUpdatesEnabled(it) },
                             onToggleBetaUpdates = { viewModel.setBetaUpdatesEnabled(it) },
-                            onCheckUpdatesNow = {
-                                viewModel.checkForUpdatesNow()
+                            onCheckUpdatesNow = { forceRedownload ->
+                                viewModel.checkForUpdatesNow(forceRedownload = forceRedownload)
                                 coroutineScope.launch {
                                     snackbarHostState.showSnackbar("جارٍ فحص التحديثات المتاحة…")
                                 }
@@ -413,32 +485,9 @@ fun MainScreen(viewModel: AlarmViewModel) {
         )
     }
 
-    if (showCityPicker) {
-        CityPickerDialog(
-            currentCity = userPrefs.cityName,
-            searchResults = citySearchResults,
-            isSearching = isSearchingCities,
-            onSearchQueryChange = { viewModel.searchCities(it) },
-            onSelectCity = { viewModel.selectCity(it) },
-            onUseGpsLocation = {
-                val hasCoarse = ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.ACCESS_COARSE_LOCATION
-                ) == PackageManager.PERMISSION_GRANTED
-                if (hasCoarse) {
-                    viewModel.detectDeviceLocation()
-                } else {
-                    locationPermissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
-                }
-            },
-            onDismiss = { showCityPicker = false }
-        )
-    }
-
     if (showNightstand) {
         NightstandScreen(
             nextAlarm = nextAlarm,
-            weatherState = weatherState,
             onClose = { showNightstand = false }
         )
     }

@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,16 +17,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddAlarm
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.NightsStay
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.WbTwilight
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -38,6 +42,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -45,7 +52,14 @@ import androidx.compose.ui.unit.sp
 import com.example.alarm.AlarmScheduler
 import com.example.data.local.DismissMethod
 import com.example.ui.NextAlarmInfo
+import com.example.ui.theme.BlazeOrange
+import com.example.ui.theme.DawnAmber
+import com.example.ui.theme.SkyCyan
+import com.example.ui.theme.SuccessMint
+import com.example.ui.theme.SunriseCoral
+import com.example.ui.theme.VioletAccent
 import java.util.Calendar
+import java.util.Locale
 
 @Composable
 fun SleepCalculatorScreen(
@@ -69,50 +83,135 @@ fun SleepCalculatorScreen(
             modifier = Modifier
                 .widthIn(max = 720.dp)
                 .fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 108.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = "حاسبة دورات النوم",
-                        style = MaterialTheme.typography.headlineMedium
-                    )
-                    Text(
-                        text = "تستغرق دورة النوم الكاملة 90 دقيقة — الاستيقاظ بين الدورات يمنحك نشاطاً أكبر بدون خمول.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(
+                            1.5.dp,
+                            Brush.linearGradient(listOf(VioletAccent, SkyCyan)),
+                            RoundedCornerShape(26.dp)
+                        ),
+                    shape = RoundedCornerShape(26.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF17133B))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(Color(0xFF1D154A), Color(0xFF132D4F))
+                                )
+                            )
+                            .padding(20.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(58.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.linearGradient(listOf(VioletAccent, SkyCyan))
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Bedtime,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = "حاسبة دورات النوم",
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = Color.White
+                            )
+                            Text(
+                                text = "تستغرق دورة النوم الكاملة 90 دقيقة — الاستيقاظ بين الدورات يمنحك نشاطاً أكبر بدون خمول.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.White.copy(alpha = 0.82f)
+                            )
+                        }
+                    }
                 }
             }
 
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    FilterChip(
-                        selected = sleepNowMode,
+                    Surface(
                         onClick = { sleepNowMode = true },
-                        label = { Text("سأنام الآن") },
-                        leadingIcon = {
-                            Icon(Icons.Filled.NightsStay, contentDescription = null, modifier = Modifier.size(18.dp))
-                        },
+                        shape = RoundedCornerShape(18.dp),
+                        color = if (sleepNowMode) VioletAccent else MaterialTheme.colorScheme.surfaceContainer,
+                        border = BorderStroke(
+                            1.5.dp,
+                            if (sleepNowMode) VioletAccent else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                        ),
                         modifier = Modifier
                             .weight(1f)
+                            .height(54.dp)
                             .testTag("sleep_now_tab")
-                    )
-                    FilterChip(
-                        selected = !sleepNowMode,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                            modifier = Modifier.padding(horizontal = 10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.NightsStay,
+                                contentDescription = null,
+                                tint = if (sleepNowMode) Color.White else VioletAccent,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "سأنام الآن",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = if (sleepNowMode) Color.White else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+
+                    Surface(
                         onClick = { sleepNowMode = false },
-                        label = { Text("أستيقظ الساعة...") },
-                        leadingIcon = {
-                            Icon(Icons.Filled.WbTwilight, contentDescription = null, modifier = Modifier.size(18.dp))
-                        },
+                        shape = RoundedCornerShape(18.dp),
+                        color = if (!sleepNowMode) BlazeOrange else MaterialTheme.colorScheme.surfaceContainer,
+                        border = BorderStroke(
+                            1.5.dp,
+                            if (!sleepNowMode) BlazeOrange else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                        ),
                         modifier = Modifier
                             .weight(1f)
+                            .height(54.dp)
                             .testTag("wake_at_tab")
-                    )
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                            modifier = Modifier.padding(horizontal = 10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.WbTwilight,
+                                contentDescription = null,
+                                tint = if (!sleepNowMode) Color.White else BlazeOrange,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "أستيقظ الساعة...",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = if (!sleepNowMode) Color.White else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
                 }
             }
 
@@ -126,8 +225,10 @@ fun SleepCalculatorScreen(
                 }
 
                 val cycleCounts = listOf(6, 5, 4)
+                val cycleAccents = listOf(SuccessMint, SkyCyan, DawnAmber)
                 items(cycleCounts.size) { idx ->
                     val cycles = cycleCounts[idx]
+                    val accent = cycleAccents[idx % cycleAccents.size]
                     val totalMinutes = cycles * 90 + 15
                     val wakeCal = Calendar.getInstance().apply {
                         add(Calendar.MINUTE, totalMinutes)
@@ -140,8 +241,9 @@ fun SleepCalculatorScreen(
                     SleepCycleOptionCard(
                         timeText = "$tStr $pStr",
                         cycles = cycles,
-                        durationLabel = String.format("%.1f ساعات نوم", hoursSleep),
+                        durationLabel = String.format(Locale.US, "%.1f ساعات نوم", hoursSleep),
                         isOptimal = cycles >= 5,
+                        accentColor = accent,
                         actionLabel = "ضبط منبه",
                         onAction = {
                             onScheduleAlarmAt(
@@ -159,8 +261,8 @@ fun SleepCalculatorScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .border(
-                                1.dp,
-                                MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                                1.5.dp,
+                                BlazeOrange.copy(alpha = 0.45f),
                                 MaterialTheme.shapes.large
                             ),
                         shape = MaterialTheme.shapes.large,
@@ -169,27 +271,37 @@ fun SleepCalculatorScreen(
                         )
                     ) {
                         Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             val (tStr, pStr) = AlarmScheduler.formatTime12Hour(targetHour, targetMinute)
                             Text(
                                 text = "وقت الاستيقاظ المستهدف: $tStr $pStr",
-                                style = MaterialTheme.typography.titleMedium
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.primary
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 OutlinedButton(
                                     onClick = { targetHour = (targetHour + 23) % 24 },
-                                    modifier = Modifier.weight(1f)
-                                ) { Text("- ساعة") }
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(50.dp)
+                                ) { Text("- ساعة", style = MaterialTheme.typography.labelLarge) }
                                 OutlinedButton(
                                     onClick = { targetHour = (targetHour + 1) % 24 },
-                                    modifier = Modifier.weight(1f)
-                                ) { Text("+ ساعة") }
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(50.dp)
+                                ) { Text("+ ساعة", style = MaterialTheme.typography.labelLarge) }
                                 OutlinedButton(
                                     onClick = { targetMinute = (targetMinute + 15) % 60 },
-                                    modifier = Modifier.weight(1f)
-                                ) { Text("+ 15 د") }
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(50.dp)
+                                ) { Text("+ 15 د", style = MaterialTheme.typography.labelLarge) }
                             }
                         }
                     }
@@ -204,8 +316,10 @@ fun SleepCalculatorScreen(
                 }
 
                 val cycleCounts = listOf(6, 5, 4)
+                val cycleAccents = listOf(SuccessMint, SkyCyan, SunriseCoral)
                 items(cycleCounts.size) { idx ->
                     val cycles = cycleCounts[idx]
+                    val accent = cycleAccents[idx % cycleAccents.size]
                     val bedCal = Calendar.getInstance().apply {
                         set(Calendar.HOUR_OF_DAY, targetHour)
                         set(Calendar.MINUTE, targetMinute)
@@ -219,8 +333,9 @@ fun SleepCalculatorScreen(
                     SleepCycleOptionCard(
                         timeText = "$tStr $pStr",
                         cycles = cycles,
-                        durationLabel = String.format("%.1f ساعات نوم", hoursSleep),
+                        durationLabel = String.format(Locale.US, "%.1f ساعات نوم", hoursSleep),
                         isOptimal = cycles >= 5,
+                        accentColor = accent,
                         actionLabel = "تذكير للنوم",
                         onAction = {
                             onScheduleAlarmAt(
@@ -236,23 +351,30 @@ fun SleepCalculatorScreen(
 
             item {
                 Surface(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(
+                            1.dp,
+                            SkyCyan.copy(alpha = 0.4f),
+                            MaterialTheme.shapes.medium
+                        ),
                     shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f)
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
                 ) {
                     Row(
-                        modifier = Modifier.padding(16.dp),
+                        modifier = Modifier.padding(18.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Bedtime,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary
+                            tint = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.size(28.dp)
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
                             text = "نصيحة: تفعيل وضع «الصوت المتصاعد» مع تحدي الكلمة العشوائية يساعد دماغك على التحول السلس للوعي الكامل.",
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                     }
@@ -268,6 +390,7 @@ private fun SleepCycleOptionCard(
     cycles: Int,
     durationLabel: String,
     isOptimal: Boolean,
+    accentColor: Color,
     actionLabel: String,
     onAction: () -> Unit
 ) {
@@ -275,12 +398,8 @@ private fun SleepCycleOptionCard(
         modifier = Modifier
             .fillMaxWidth()
             .border(
-                1.dp,
-                if (isOptimal) {
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-                } else {
-                    MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
-                },
+                1.5.dp,
+                accentColor.copy(alpha = if (isOptimal) 0.65f else 0.35f),
                 MaterialTheme.shapes.large
             ),
         shape = MaterialTheme.shapes.large,
@@ -291,52 +410,75 @@ private fun SleepCycleOptionCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 14.dp),
+                .padding(horizontal = 18.dp, vertical = 16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = timeText,
-                        style = MaterialTheme.typography.headlineSmall.copy(
-                            fontSize = 24.sp,
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontSize = 28.sp,
                             fontWeight = FontWeight.Bold
-                        )
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     if (isOptimal) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = RoundedCornerShape(50.dp)
+                            color = accentColor.copy(alpha = 0.2f),
+                            shape = RoundedCornerShape(50.dp),
+                            border = BorderStroke(1.dp, accentColor.copy(alpha = 0.5f))
                         ) {
-                            Text(
-                                text = "موصى به",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Star,
+                                    contentDescription = null,
+                                    tint = accentColor,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "موصى به",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = accentColor
+                                )
+                            }
                         }
                     }
                 }
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "$cycles دورات نوم • $durationLabel",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
+            Spacer(modifier = Modifier.width(10.dp))
+
             Button(
                 onClick = onAction,
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = accentColor),
+                modifier = Modifier.height(50.dp)
             ) {
                 Icon(
                     imageVector = Icons.Filled.AddAlarm,
                     contentDescription = null,
-                    modifier = Modifier.size(16.dp)
+                    tint = Color(0xFF0A101F),
+                    modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(actionLabel)
+                Text(
+                    text = actionLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color(0xFF0A101F)
+                )
             }
         }
     }
