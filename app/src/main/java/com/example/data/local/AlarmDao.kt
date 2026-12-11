@@ -37,6 +37,9 @@ interface AlarmDao {
     @Query("UPDATE alarms SET isEnabled = :enabled")
     suspend fun setAllAlarmsEnabled(enabled: Boolean)
 
+    @Query("UPDATE alarms SET skippedUntilMillis = 0 WHERE isEnabled = 0")
+    suspend fun clearSkipForDisabledAlarms()
+
     @Query("UPDATE alarms SET skippedUntilMillis = :skippedUntilMillis WHERE id = :id")
     suspend fun setSkippedUntil(id: Long, skippedUntilMillis: Long)
 

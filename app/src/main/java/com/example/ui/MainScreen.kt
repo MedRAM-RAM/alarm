@@ -224,7 +224,10 @@ fun MainScreen(viewModel: AlarmViewModel) {
             },
             bottomBar = {
                 if (!useRail) {
-                    NavigationBar {
+                    NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                        tonalElevation = 12.dp
+                    ) {
                         tabs.forEach { tab ->
                             val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
                             NavigationBarItem(
