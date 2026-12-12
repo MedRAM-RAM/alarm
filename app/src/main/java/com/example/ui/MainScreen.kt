@@ -416,8 +416,8 @@ fun MainScreen(viewModel: AlarmViewModel) {
                             onTestAlarm = { alarm ->
                                 viewModel.testAlarmNow(alarm)
                             },
-                            onQuickNap = { mins ->
-                                viewModel.scheduleQuickNap(mins)
+                            onQuickNap = { mins, method ->
+                                viewModel.scheduleQuickNap(mins, method)
                                 coroutineScope.launch {
                                     snackbarHostState.showSnackbar("تم ضبط منبه القيلولة بعد $mins دقيقة")
                                 }

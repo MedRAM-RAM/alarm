@@ -117,10 +117,12 @@ fun AlarmsScreen(
     onSkipNextAlarm: (AlarmEntity) -> Unit,
     onClearSkipNext: (AlarmEntity) -> Unit,
     onTestAlarm: (AlarmEntity) -> Unit,
-    onQuickNap: (Int) -> Unit,
+    onQuickNap: (Int, DismissMethod) -> Unit,
     onQuickCreateTemplate: (Int, Int, String, DismissMethod) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var showNap by rememberSaveable { mutableStateOf(false) }
+    if (showNap) NapDialog({ showNap = false }, onQuickNap)
     var alarmFilter by rememberSaveable { mutableStateOf(AlarmListFilter.ALL) }
     val enabledAlarmCount = alarms.count { it.isEnabled }
     val disabledAlarmCount = alarms.size - enabledAlarmCount
@@ -358,6 +360,7 @@ fun AlarmsScreen(
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+                        NapButton { showNap = true }
                         val napColors = listOf(
                             DawnAmber,
                             SkyCyan,
@@ -375,7 +378,7 @@ fun AlarmsScreen(
                                 targetCal.get(Calendar.MINUTE)
                             )
                             Surface(
-                                onClick = { onQuickNap(mins) },
+                                onClick = { onQuickNap(mins, DismissMethod.WORD) },
                                 shape = RoundedCornerShape(18.dp),
                                 color = accent.copy(alpha = if (isDark) 0.16f else 0.14f),
                                 border = BorderStroke(1.5.dp, accent.copy(alpha = 0.55f)),
@@ -590,8 +593,8 @@ private fun AlarmCard(
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
     val methodTint: Color = when (method) {
-        DismissMethod.WORD -> DawnAmber
-        DismissMethod.PATTERN -> SkyCyan
+        DismissMethod.DIGITS, DismissMethod.WORD -> DawnAmber
+        DismissMethod.SHAPES, DismissMethod.PATTERN -> SkyCyan
         DismissMethod.MATH -> VioletAccent
         DismissMethod.TAP -> SunriseCoral
         DismissMethod.SLIDE -> SuccessMint

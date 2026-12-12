@@ -297,6 +297,8 @@ fun AlarmRingingScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     when (alarm.getDismissMethodEnum()) {
+                        DismissMethod.DIGITS, DismissMethod.SHAPES ->
+                            CodeChallenge(alarm.getDismissMethodEnum(), onDismissCompleted)
                         DismissMethod.WORD -> {
                             RandomWordChallengeSection(
                                 difficulty = alarm.getWordDifficultyEnum(),

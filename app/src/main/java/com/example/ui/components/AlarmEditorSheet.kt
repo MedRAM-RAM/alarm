@@ -363,8 +363,8 @@ fun AlarmEditorSheet(
                     DismissMethod.entries.forEach { method ->
                         val selected = dismissMethod == method
                         val methodTint = when (method) {
-                            DismissMethod.WORD -> DawnAmber
-                            DismissMethod.PATTERN -> SkyCyan
+                            DismissMethod.DIGITS, DismissMethod.WORD -> DawnAmber
+                            DismissMethod.SHAPES, DismissMethod.PATTERN -> SkyCyan
                             DismissMethod.MATH -> VioletAccent
                             DismissMethod.TAP -> SunriseCoral
                             DismissMethod.SLIDE -> SuccessMint
@@ -769,6 +769,8 @@ private fun TimeUnitStepper(
 }
 
 fun dismissMethodIcon(method: DismissMethod): ImageVector = when (method) {
+    DismissMethod.DIGITS -> Icons.Filled.Calculate
+    DismissMethod.SHAPES -> Icons.Filled.Pattern
     DismissMethod.WORD -> Icons.Filled.Keyboard
     DismissMethod.PATTERN -> Icons.Filled.Pattern
     DismissMethod.MATH -> Icons.Filled.Calculate

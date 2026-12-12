@@ -243,7 +243,7 @@ class AlarmViewModel(
         }
     }
 
-    fun scheduleQuickNap(minutes: Int) {
+    fun scheduleQuickNap(minutes: Int, method: DismissMethod) {
         viewModelScope.launch {
             val cal = Calendar.getInstance().apply {
                 timeInMillis = AlarmScheduler.computeQuickNapTargetMillis(
@@ -257,7 +257,7 @@ class AlarmViewModel(
                 label = "قيلولة $minutes دقيقة",
                 isEnabled = true,
                 repeatDaysBitmask = 0,
-                dismissMethod = DismissMethod.WORD.name,
+                dismissMethod = method.name,
                 snoozeMinutes = 5
             )
             alarmRepository.saveAlarm(napAlarm)

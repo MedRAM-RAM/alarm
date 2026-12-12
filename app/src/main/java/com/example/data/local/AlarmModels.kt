@@ -7,6 +7,8 @@ enum class DismissMethod(
     val titleAr: String,
     val descriptionAr: String
 ) {
+    DIGITS("رمز رقمي", "أدخل الأرقام الأربعة من اليسار إلى اليمين"),
+    SHAPES("تسلسل الأشكال", "طابق الأشكال الملوّنة من اليسار إلى اليمين"),
     WORD(
         titleAr = "كلمة عشوائية",
         descriptionAr = "اكتب الكلمة الظاهرة على الشاشة لإيقاف الرنين"
