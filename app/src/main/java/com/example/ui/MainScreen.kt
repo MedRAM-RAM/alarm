@@ -10,31 +10,25 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Bedtime
@@ -46,8 +40,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -69,11 +61,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -91,9 +81,6 @@ import com.example.ui.screens.AlarmsScreen
 import com.example.ui.screens.NightstandScreen
 import com.example.ui.screens.SleepCalculatorScreen
 import com.example.ui.screens.StatsAndSettingsScreen
-import com.example.ui.theme.BlazeOrange
-import com.example.ui.theme.DawnAmber
-import com.example.ui.theme.SunriseCoral
 import kotlinx.coroutines.launch
 
 const val ROUTE_ALARMS = "alarms"
@@ -231,47 +218,9 @@ fun MainScreen(viewModel: AlarmViewModel) {
                     }
                 }
             },
-            floatingActionButton = {
-                AnimatedVisibility(
-                    visible = isAlarmsTab,
-                    enter = scaleIn(tween(350)) + fadeIn(tween(350)),
-                    exit = scaleOut(tween(200)) + fadeOut(tween(200))
-                ) {
-                    ExtendedFloatingActionButton(
-                        onClick = {
-                            editingAlarm = null
-                            showEditorSheet = true
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Filled.Add,
-                                contentDescription = null,
-                                modifier = Modifier.size(30.dp)
-                            )
-                        },
-                        text = {
-                            Text(
-                                text = stringResource(R.string.add_alarm),
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                        },
-                        shape = RoundedCornerShape(22.dp),
-                        containerColor = BlazeOrange,
-                        contentColor = Color.White,
-                        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 10.dp),
-                        modifier = Modifier
-                            .height(62.dp)
-                            .border(
-                                1.5.dp,
-                                Brush.linearGradient(listOf(DawnAmber, SunriseCoral)),
-                                RoundedCornerShape(22.dp)
-                            )
-                            .testTag("add_alarm_fab")
-                    )
-                }
-            },
+            containerColor = if (isAlarmsTab) Color(0xFF210934) else MaterialTheme.colorScheme.background,
             bottomBar = {
-                if (!useRail) {
+                if (!useRail && !isAlarmsTab) {
                     NavigationBar(
                         containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.98f),
                         tonalElevation = 16.dp
@@ -371,6 +320,8 @@ fun MainScreen(viewModel: AlarmViewModel) {
                 ) {
                     composable(ROUTE_ALARMS) {
                         AlarmsScreen(
+                            onSleep = { navController.navigate(ROUTE_SLEEP_CALC) },
+                            onSettings = { navController.navigate(ROUTE_STATS) },
                             alarms = alarms,
                             nextAlarm = nextAlarm,
                             isDarkTheme = userPrefs.isDarkTheme,

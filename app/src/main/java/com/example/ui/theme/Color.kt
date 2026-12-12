@@ -3,21 +3,21 @@ package com.example.ui.theme
 import androidx.compose.ui.graphics.Color
 
 // Vibrant Neon Aurora Dark Palette
-val MidnightBackground = Color(0xFF070A18)
-val MidnightSurface = Color(0xFF0F152B)
-val MidnightSurfaceElevated = Color(0xFF162040)
-val MidnightSurfaceVariant = Color(0xFF202C54)
+val MidnightBackground = Color(0xFF150921)
+val MidnightSurface = Color(0xFF231133)
+val MidnightSurfaceElevated = Color(0xFF331E47)
+val MidnightSurfaceVariant = Color(0xFF422958)
 val MidnightOutline = Color(0xFF36497A)
 val MidnightOutlineVariant = Color(0xFF25345C)
 
 // Vivid Primary: Solar Tangerine / Gold
-val DawnAmber = Color(0xFFFFA600)
-val OnDawnAmber = Color(0xFF291200)
-val DawnAmberContainer = Color(0xFF522800)
-val OnDawnAmberContainer = Color(0xFFFFDF9E)
+val DawnAmber = Color(0xFFD8B1FF)
+val OnDawnAmber = Color(0xFF32144C)
+val DawnAmberContainer = Color(0xFF512779)
+val OnDawnAmberContainer = Color(0xFFF2DCFF)
 
 // Vivid Secondary: Electric Cyan
-val SkyCyan = Color(0xFF00E5FF)
+val SkyCyan = Color(0xFFB5D9FF)
 val OnSkyCyan = Color(0xFF00242B)
 val SkyCyanContainer = Color(0xFF004754)
 val OnSkyCyanContainer = Color(0xFFB3F8FF)
@@ -38,8 +38,8 @@ val MorningSurfaceElevated = Color(0xFFF1F4FF)
 val MorningSurfaceVariant = Color(0xFFE2E8FF)
 val MorningOutline = Color(0xFFC2CEFA)
 
-val AmberDeep = Color(0xFFFF5E00)
-val AmberLightContainer = Color(0xFFFFE5D1)
+val AmberDeep = Color(0xFF7235A9)
+val AmberLightContainer = Color(0xFFF0DEFF)
 val OnAmberLightContainer = Color(0xFF4A1800)
 
 val SkyBlueDeep = Color(0xFF0084FF)

@@ -26,16 +26,7 @@ import java.util.Calendar
 import kotlin.math.roundToInt
 
 @Composable
-internal fun NapButton(open: () -> Unit) {
-    Button(
-        onClick = open,
-        modifier = Modifier.height(54.dp),
-        shape = RoundedCornerShape(18.dp),
-        colors = ButtonDefaults.buttonColors(SkyCyan, MidnightBackground)
-    ) { Text("+ قيلولة مخصّصة") }
-}
 
-@Composable
 internal fun NapDialog(close: () -> Unit, start: (Int, DismissMethod) -> Unit) {
     var minutes by rememberSaveable { mutableIntStateOf(25) }
     var method by rememberSaveable { mutableStateOf(DismissMethod.SHAPES) }
@@ -62,6 +53,11 @@ internal fun NapDialog(close: () -> Unit, start: (Int, DismissMethod) -> Unit) {
                     onValueChange = { minutes = it.roundToInt() },
                     valueRange = 1f..120f
                 )
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(15, 20, 30, 45, 60).forEach { duration ->
+                        FilledTonalButton(onClick = { close(); start(duration, method) }) { Text("$duration د") }
+                    }
+                }
                 Text("طريقة الإيقاف", style = MaterialTheme.typography.titleMedium)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     DismissMethod.entries.forEach { option ->

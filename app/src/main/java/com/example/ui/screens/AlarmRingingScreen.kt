@@ -297,6 +297,8 @@ fun AlarmRingingScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     when (alarm.getDismissMethodEnum()) {
+                        DismissMethod.STARS -> StarMemory(onDismissCompleted)
+                        DismissMethod.PAIRS -> HiddenPairs(onDismissCompleted)
                         DismissMethod.DIGITS, DismissMethod.SHAPES ->
                             CodeChallenge(alarm.getDismissMethodEnum(), onDismissCompleted)
                         DismissMethod.WORD -> {
