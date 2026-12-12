@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -363,6 +365,7 @@ fun AlarmEditorSheet(
                     DismissMethod.entries.forEach { method ->
                         val selected = dismissMethod == method
                         val methodTint = when (method) {
+                            DismissMethod.STARS, DismissMethod.PAIRS -> VioletAccent
                             DismissMethod.DIGITS, DismissMethod.WORD -> DawnAmber
                             DismissMethod.SHAPES, DismissMethod.PATTERN -> SkyCyan
                             DismissMethod.MATH -> VioletAccent
@@ -769,6 +772,8 @@ private fun TimeUnitStepper(
 }
 
 fun dismissMethodIcon(method: DismissMethod): ImageVector = when (method) {
+    DismissMethod.STARS -> Icons.Filled.Star
+    DismissMethod.PAIRS -> Icons.Filled.ContentCopy
     DismissMethod.DIGITS -> Icons.Filled.Calculate
     DismissMethod.SHAPES -> Icons.Filled.Pattern
     DismissMethod.WORD -> Icons.Filled.Keyboard
