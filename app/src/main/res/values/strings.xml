@@ -8,6 +8,9 @@
     <string name="widget_dial_about">اليوم كله في حلقة، والمنبه القادم في وسطها</string>
     <string name="widget_clock">الساعة والمنبه القادم</string>
     <string name="widget_clock_about">الوقت والتاريخ وموعد المنبه القادم</string>
+    <string name="widget_fajr">الفجر القادم</string>
+    <string name="widget_fajr_about">وقت الفجر في مدينتك وما بقي له</string>
+    <string name="until_fajr">حتى الأذان</string>
     <string name="widget_nap_about">قيلولة بلمسة واحدة ثم عد تنازلي حتى الرنين</string>
     <string name="nap_short">15 د</string>
     <string name="nap_middle">25 د</string>

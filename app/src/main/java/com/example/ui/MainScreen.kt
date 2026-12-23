@@ -103,7 +103,7 @@ enum class Tab(val title: String, val icon: ImageVector) {
 }
 
 /** What a shortcut or a widget asked the app to open. */
-enum class AppRequest { NEW_ALARM, SLEEP, NIGHTSTAND }
+enum class AppRequest { NEW_ALARM, SLEEP, NIGHTSTAND, PLACE }
 
 /** A full page above the tabs. */
 private sealed interface Overlay {
@@ -135,6 +135,7 @@ fun MainScreen(
     val snackbar = remember { SnackbarHostState() }
     var problems by remember { mutableStateOf(emptyList<RingingProblem>()) }
     val place by viewModel.prayerPlace.collectAsStateWithLifecycle()
+    var choosesPlace by rememberSaveable { mutableStateOf(false) }
     /** An alarm that follows Fajr, added before the app knows where that is. */
     var waitsForPlace by rememberSaveable { mutableStateOf<AlarmEntity?>(null) }
 
@@ -182,6 +183,7 @@ fun MainScreen(
         when (request) {
             AppRequest.NEW_ALARM -> overlay.open(Overlay.Editor(0L), Rect.Zero)
             AppRequest.NIGHTSTAND -> overlay.open(Overlay.Nightstand, Rect.Zero)
+            AppRequest.PLACE -> choosesPlace = true
             AppRequest.SLEEP -> { overlay.close(); tab = Tab.SLEEP }
             null -> return@LaunchedEffect
         }
@@ -298,6 +300,7 @@ fun MainScreen(
         }
     }
 
+    if (choosesPlace) PlaceSheet(place, viewModel::setPrayerPlace) { choosesPlace = false }
     waitsForPlace?.let { alarm ->
         PlaceSheet(place, {
             viewModel.setPrayerPlace(it)

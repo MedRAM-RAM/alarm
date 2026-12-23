@@ -86,6 +86,7 @@ class AlarmRepository(
     suspend fun setPrayerPlace(place: PrayerPlace) = lock.withLock {
         places.save(place)
         alarmDao.getAllAlarmsOnce().filter { it.fajrOffset != null }.forEach { store(it) }
+        onScheduleChanged()
     }
 
     /** Ends the ring or its pending snooze. [challengeSeconds] is null when nobody solved the challenge. */

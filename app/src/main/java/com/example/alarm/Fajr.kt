@@ -48,7 +48,7 @@ object Fajr {
         // Where twilight lasts all night in summer, Fajr takes its share of the night instead: the angle's part of 60.
         val earliest = sunrise - night * place.method.angle / 60
         val fajr = sunAt(place.method.angle)?.coerceAtLeast(earliest) ?: earliest
-        return (fajr / 60_000).roundToLong() * 60_000
+        return (fajr / 60_000 + place.method.minutes + place.correction).roundToLong() * 60_000
     }
 
     /** Declination in radians, and how many hours a sundial is ahead of the clock. */

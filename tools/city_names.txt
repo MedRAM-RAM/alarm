@@ -1,0 +1,150 @@
+MA|Mohammedia|المحمدية
+MA|Salé Al Jadida|سلا الجديدة
+MA|Ait Melloul|أيت ملول
+MA|Dar Bouazza|دار بوعزة
+MA|Berrechid|برشيد
+MA|Bouskoura|بوسكورة
+MA|Al Fqih Ben Çalah|الفقيه بن صالح
+MA|El Kelaa des Srarhna|قلعة السراغنة
+MA|Ben Guerir|بن جرير
+MA|Ouislane|ويسلان
+MA|Lqoliaa|القليعة
+MA|Souk El Arbaa|سوق الأربعاء
+MA|Lahraouyine|الهراويين
+MA|Aïn Harrouda|عين حرودة
+MA|Souq Sebt Oulad Nemma|سوق السبت أولاد النمة
+MA|Mdiq|المضيق
+MA|Sidi Bennour|سيدي بنور
+MA|My Drarga|الدراركة
+MA|Al Aaroui|العروي
+MA|Bejaâd|أبي الجعد
+MA|Sidi Taibi|سيدي الطيبي
+MA|Mrirt|مريرت
+MA|Azemmour|أزمور
+MA|Souq Larb’a al Gharb|سوق أربعاء الغرب
+MA|Tine Biougra|بيوكرى
+MA|Bouznika|بوزنيقة
+MA|Had Soualem|حد السوالم
+MA|Imzouren|إمزورن
+MA|Ben Ahmed|بن أحمد
+MA|Mechraa Bel Ksiri|مشرع بلقصيري
+MA|Tabount|تابونت
+MA|Laâttaouia|العطاوية
+MA|Sidi Slimane Echcharaa|سيدي سليمان الشراعة
+MA|Bouarfa|بوعرفة
+MA|Souk et Tnine Jorf el Mellah|جرف الملحة
+MA|Mehdya|المهدية
+MA|Tahla|تاهلة
+MA|Sabaa Aiyoun|سبع عيون
+MA|Rich|الريش
+MA|Zawyat ech Cheïkh|زاوية الشيخ
+MA|Bouknadel|بوقنادل
+MA|Aïn Attig|عين عتيق
+MA|Tamansourt|تامنصورت
+MA|Echemmaia Est|الشماعية
+MA|Oulad Barhil|أولاد برحيل
+MA|Bir Jdid|البئر الجديد
+MA|Oulad Ayad|أولاد عياد
+MA|Zawyat an Nwaçer|النواصر
+MA|Gueznaia|اكزناية
+MA|Mediouna|مديونة
+MA|Moulay Ali Cherif|مولاي علي الشريف
+MA|Azla|أزلا
+MA|El Gara|الكارة
+MA|Imi-n-Tanout|إمنتانوت
+MA|Sidi Rahal|سيدي رحال
+MA|Ras el Ma|رأس الماء
+MA|El Mansouria|المنصورية
+MA|Al Brouj|البروج
+MA|Imouzzer Kandar|إيموزار كندر
+MA|Karia Ba Mohamed|قرية با محمد
+MA|Sebt Gzoula|سبت كزولة
+MA|Bni Bouayach|بني بوعياش
+MA|Beni Yakhlef|بني يخلف
+MA|Ribat Al Khayr|رباط الخير
+MA|Outat Oulad Al Haj|أوطاط الحاج
+MA|Aïn Beni Mathar|عين بني مطهر
+MA|Mers El Kheir|مرس الخير
+MA|Sidi Allal El Bahraoui|سيدي علال البحراوي
+MA|Lalla Mimouna|لالة ميمونة
+MA|Boumia|بومية
+MA|Tafraout|تافراوت
+MA|Tissa|تيسة
+MA|Timahdit|تيمحضيت
+TN|Sīdī Ḥusayn|سيدي حسين
+TN|Sakiet ed Daier|ساقية الدائر
+TN|El Mourouj|المروج
+TN|Sakiet ez Zit|ساقية الزيت
+TN|Rawad|رواد
+TN|Le Kram|الكرم
+TN|Ettadhamen|التضامن
+TN|Douar Hicher|دوار هيشر
+TN|El Mgarsa|المغارسة
+TN|Mnihla|المنيهلة
+TN|Kalaa Srira|القلعة الصغيرة
+TN|Ez Zahra|الزهراء
+TN|Mateur|ماطر
+TN|Borj Cedria|برج السدرية
+TN|Rass el Djebel|رأس الجبل
+DZ|Ali Mendjeli|علي منجلي
+DZ|District of Taher|الطاهير
+DZ|Berrouaghia|البرواقية
+DZ|Bordj Menaïel|برج منايل
+DZ|’Aïn Azel|عين آزال
+DZ|M’Daourouch|مداوروش
+DZ|El Arrouch|الحروش
+LY|As Sawānī|السواني
+LY|Az Zahrā’|الزهراء
+EG|Al Khuşūş|الخصوص
+EG|Al Ḩawāmidīyah|الحوامدية
+EG|Sinnūris|سنورس
+EG|Abū an Numrus|أبو النمرس
+EG|Al-Khārijah|الخارجة
+EG|Ihnāsīyah|إهناسيا
+EG|Zaafarana|الزعفرانة
+EG|Banī Suwayf al Jadīdah|بني سويف الجديدة
+SA|Unaizah|عنيزة
+SA|Bariq|بارق
+SA|Ţurayf|طريف
+SA|King Faisal Military City|مدينة الملك فيصل العسكرية
+SA|Al Khafjī|الخفجي
+SA|Raḩīmah|رحيمة
+SA|Ḥawṭah Banī Tamīm|حوطة بني تميم
+SA|Al Khurmah|الخرمة
+SA|Al ‘Aqīq|العقيق
+SA|Al Majāridah|المجاردة
+SA|Tanūmah|تنومة
+SA|King Abdullah City|مدينة الملك عبد الله الاقتصادية
+AE|Ras Al Khaimah|رأس الخيمة
+AE|Mohammed Bin Zayed City|مدينة محمد بن زايد
+AE|Al Sajaah|السجعة
+AE|Masdar City|مدينة مصدر
+AE|Al Jazīrah al Ḩamrā’|الجزيرة الحمراء
+AE|Al Madam|المدام
+KW|Kuwait City|الكويت
+QA|Lusail|لوسيل
+IQ|Abū al-Kahṣīb|أبو الخصيب
+IQ|Simele|سميل
+IQ|Qal‘at Sukkar|قلعة سكر
+IQ|Abu Gharaq|أبو غرق
+IQ|Hajiawa|حاجياوا
+LB|Tripoli|طرابلس الشام
+LY|Tripoli|طرابلس الغرب
+PS|Battir|بتير
+PS|Shu‘fāţ|شعفاط
+MR|Guerou|كرو
+EH|Tichla|تشلا
+EH|El Aargub|العركوب
+EH|Bir Ghandouz|بئر كندوز
+EH|Bu Craa|بوكراع
+SD|El Geneina Fort|الجنينة
+JO|Amman|عمّان
+DZ|Constantine|قسنطينة
+US|Washington|واشنطن
+FR|Marseille|مرسيليا
+TR|Istanbul|إسطنبول
+TR|Gaziantep|غازي عنتاب
+ID|Jakarta|جاكرتا
+TD|N'Djamena|نجامينا
+GB|Birmingham|برمنغهام
+BR|Cascavel|كاسكافيل

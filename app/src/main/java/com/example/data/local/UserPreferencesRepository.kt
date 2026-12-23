@@ -44,10 +44,21 @@ enum class ClockFace(val titleAr: String) {
     HANDS("عقارب")
 }
 
+/** How much of the wallpaper shows through a widget. */
+enum class WidgetGround(val titleAr: String, val alpha: Float) {
+    SOLID("معتمة", 1f),
+    GLASS("نصف شفافة", .6f),
+    CLEAR("شفافة", 0f)
+}
+
 data class UserPrefsState(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val look: Look = Look.MONO,
     val clockFace: ClockFace = ClockFace.TICKS,
+    /** Null is the look of the app. */
+    val widgetLook: Look? = null,
+    val widgetTheme: ThemeMode = ThemeMode.DARK,
+    val widgetGround: WidgetGround = WidgetGround.SOLID,
     val animationsEnabled: Boolean = true,
     val watchAlertsEnabled: Boolean = false,
     val wordLanguage: String = "AR",
@@ -63,6 +74,9 @@ class UserPreferencesRepository(private val context: Context) {
         val LEGACY_DARK_THEME = booleanPreferencesKey("dark_theme")
         val LOOK = stringPreferencesKey("look")
         val CLOCK_FACE = stringPreferencesKey("clock_face")
+        val WIDGET_LOOK = stringPreferencesKey("widget_look")
+        val WIDGET_THEME = stringPreferencesKey("widget_theme")
+        val WIDGET_GROUND = stringPreferencesKey("widget_ground")
         val ANIMATIONS_ENABLED = booleanPreferencesKey("animations_enabled")
         val WATCH_ALERTS_ENABLED = booleanPreferencesKey("watch_alerts_enabled")
         val WORD_LANGUAGE = stringPreferencesKey("word_language")
@@ -80,6 +94,9 @@ class UserPreferencesRepository(private val context: Context) {
                 },
             look = Look.entries.firstOrNull { it.name == prefs[Keys.LOOK] } ?: Look.MONO,
             clockFace = ClockFace.entries.firstOrNull { it.name == prefs[Keys.CLOCK_FACE] } ?: ClockFace.TICKS,
+            widgetLook = Look.entries.firstOrNull { it.name == prefs[Keys.WIDGET_LOOK] },
+            widgetTheme = ThemeMode.entries.firstOrNull { it.name == prefs[Keys.WIDGET_THEME] } ?: ThemeMode.DARK,
+            widgetGround = WidgetGround.entries.firstOrNull { it.name == prefs[Keys.WIDGET_GROUND] } ?: WidgetGround.SOLID,
             animationsEnabled = prefs[Keys.ANIMATIONS_ENABLED] ?: true,
             watchAlertsEnabled = prefs[Keys.WATCH_ALERTS_ENABLED] ?: false,
             wordLanguage = prefs[Keys.WORD_LANGUAGE] ?: "AR",
@@ -111,6 +128,19 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setClockFace(face: ClockFace) {
         context.dataStore.edit { prefs -> prefs[Keys.CLOCK_FACE] = face.name }
+    }
+
+    /** Null for the look of the app. */
+    suspend fun setWidgetLook(look: Look?) {
+        context.dataStore.edit { prefs -> if (look == null) prefs.remove(Keys.WIDGET_LOOK) else prefs[Keys.WIDGET_LOOK] = look.name }
+    }
+
+    suspend fun setWidgetTheme(mode: ThemeMode) {
+        context.dataStore.edit { prefs -> prefs[Keys.WIDGET_THEME] = mode.name }
+    }
+
+    suspend fun setWidgetGround(ground: WidgetGround) {
+        context.dataStore.edit { prefs -> prefs[Keys.WIDGET_GROUND] = ground.name }
     }
 
     suspend fun setAnimationsEnabled(enabled: Boolean) {
