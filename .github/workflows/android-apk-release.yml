@@ -75,6 +75,23 @@ jobs:
       - name: Build APK
         run: ./gradlew --no-daemon --stacktrace assembleOta
 
+      # The key is only given to this step, not to the build and its plugins.
+      - name: Sign with the Aurel key
+        env:
+          AURELSERVER_KEYSTORE_BASE64: ${{ secrets.AURELSERVER_KEYSTORE_BASE64 }}
+          AURELSERVER_KEY_ALIAS: ${{ secrets.AURELSERVER_KEY_ALIAS }}
+          AURELSERVER_KEYSTORE_PASSWORD: ${{ secrets.AURELSERVER_KEYSTORE_PASSWORD }}
+          AURELSERVER_KEY_PASSWORD: ${{ secrets.AURELSERVER_KEY_PASSWORD }}
+        run: |
+          if [ -z "$AURELSERVER_KEYSTORE_BASE64" ]; then
+            echo "::error::Add the four AURELSERVER_* repository secrets: releases are signed with Aurel Server's key."
+            exit 1
+          fi
+          export AURELSERVER_KEYSTORE_PATH="$RUNNER_TEMP/aurel.jks"
+          trap 'rm -f "$AURELSERVER_KEYSTORE_PATH"' EXIT
+          echo "$AURELSERVER_KEYSTORE_BASE64" | base64 --decode > "$AURELSERVER_KEYSTORE_PATH"
+          bash .github/sign-with-aurel-key.sh app/build/outputs/apk/ota/app-ota.apk
+
       - name: Name APK after its version
         run: |
           mv app/build/outputs/apk/ota/app-ota.apk "$APK"
