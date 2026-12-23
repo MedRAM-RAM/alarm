@@ -17,6 +17,19 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- Only to work out the time of Fajr, and only when asked for; a city can be chosen instead. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- For a phone that is off: a copy in its own clock, or on some phones a system service that starts it. -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <uses-permission android:name="org.codeaurora.permission.POWER_OFF_ALARM" />
+
+    <uses-feature
+        android:name="android.hardware.location"
+        android:required="false" />
+
+    <queries>
+        <package android:name="com.qualcomm.qti.poweroffalarm" />
+    </queries>
 
     <application
         android:name=".FajrAlarmApplication"

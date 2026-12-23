@@ -3,14 +3,22 @@ package com.example
 import android.app.Application
 import com.example.alarm.AlarmNotifications
 import com.example.alarm.AlarmScheduler
+import com.example.alarm.PhoneStarter
 import com.example.data.local.AlarmRepository
 import com.example.data.local.AppDatabase
+import com.example.data.local.PrayerPlaceStore
 import com.example.data.local.UserPreferencesRepository
 import com.example.widget.AlarmWidgets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.retry
 import kotlinx.coroutines.launch
 
 class AppContainer(private val application: Application) {
@@ -20,12 +28,29 @@ class AppContainer(private val application: Application) {
     val userPreferencesRepository: UserPreferencesRepository by lazy {
         UserPreferencesRepository(application)
     }
+    val prayerPlaces: PrayerPlaceStore by lazy { PrayerPlaceStore(application) }
     val alarmRepository: AlarmRepository by lazy {
         AlarmRepository(
             alarmDao = AppDatabase.getInstance(application).alarmDao(),
             scheduler = AlarmScheduler(application),
+            places = prayerPlaces,
             onScheduleChanged = { AlarmWidgets.update(application) }
         )
+    }
+
+    val phoneStarter: PhoneStarter by lazy { PhoneStarter(application) }
+
+    /** Keeps the phone's own starter, on the few that have one, at the next ring. */
+    fun followNextRing() {
+        if (!phoneStarter.isAvailable) return
+        scope.launch {
+            flow { emitAll(alarmRepository.allAlarms) }
+                // They cannot be read while the phone is locked and they still sit in storage it cannot open.
+                .retry { delay(60_000); true }
+                .combine(phoneStarter.isOn) { alarms, on -> if (on) AlarmScheduler.nextRing(alarms)?.second else null }
+                .distinctUntilChanged()
+                .collect(phoneStarter::startFor)
+        }
     }
 
     fun rescheduleAlarms(): Job = scope.launch {
@@ -44,5 +69,6 @@ class FajrAlarmApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        container.followNextRing()
     }
 }

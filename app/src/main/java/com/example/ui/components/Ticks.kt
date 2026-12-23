@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -30,7 +31,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
@@ -45,13 +48,18 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.alarm.AlarmScheduler
+import com.example.data.local.ClockFace
+import com.example.ui.theme.LocalClockFace
 import com.example.ui.theme.Settle
+import com.example.ui.theme.clockStyle
 import com.example.ui.theme.hand
 import com.example.ui.theme.unlit
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.pow
 import kotlin.math.round
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -67,9 +75,25 @@ fun clearOf(turn: Float, count: Int): Float = ((abs(turn - round(turn)) * count 
 
 private val QUARTERS = listOf(0f to "12 ص", 6f to "6 ص", 12f to "12 م", 18f to "6 م")
 
+/** How far out a face reaches in the direction of [turn]: only the square one has corners. */
+private fun ClockFace.reach(turn: Float): Float {
+    if (this != ClockFace.SQUARE) return 1f
+    val angle = turn * 2 * PI.toFloat()
+    return (abs(cos(angle)).pow(5) + abs(sin(angle)).pow(5)).pow(-.2f)
+}
+
+/** Follows a turn the short way round, also across the top of the dial. */
+@Composable
+private fun rememberTurn(turn: Float): Animatable<Float, AnimationVector1D> {
+    val at = remember { Animatable(turn) }
+    LaunchedEffect(turn) { at.animateTo(at.value + (turn - at.value).let { it - round(it) }, tween(900, easing = Settle)) }
+    return at
+}
+
 /**
  * The app's instrument: a ring of [count] ticks, lit clockwise from [start] over [span]; both are in turns from the top.
- * The lit part sweeps in when the ring appears and moves whenever its ends do.
+ * The lit part sweeps in when the ring appears and moves whenever its ends do. [face] is how the ring is drawn; a clock
+ * with hands is an [AnalogClock], so a ring that only counts keeps its ticks there.
  */
 @Composable
 fun TickRing(
@@ -84,13 +108,12 @@ fun TickRing(
     dots: List<Float> = emptyList(),
     /** Names the four quarters of the day. */
     dayLabels: Boolean = false,
+    face: ClockFace = LocalClockFace.current,
     content: @Composable BoxScope.() -> Unit = {}
 ) {
     val colors = MaterialTheme.colorScheme
-    val from = remember { Animatable(start) }
+    val from = rememberTurn(start)
     val lit = remember { Animatable(0f) }
-    // Always the short way round, also across the top of the ring.
-    LaunchedEffect(start) { from.animateTo(from.value + (start - from.value).let { it - round(it) }, tween(900, easing = Settle)) }
     LaunchedEffect(span) { lit.animateTo(span, tween(900, easing = Settle)) }
     val measurer = rememberTextMeasurer()
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = colors.outline)
@@ -100,47 +123,120 @@ fun TickRing(
 
     Box(
         modifier.drawWithCache {
+            // On the small dials of the settings everything is finer.
+            val unit = (size.minDimension / 160.dp.toPx()).coerceAtMost(1f).dp.toPx()
             val r = size.minDimension / 2 - 1.dp.toPx()
             val middle = Offset(size.width / 2, size.height / 2)
-            val long = length.toPx()
-            fun at(turn: Float, reach: Float): Offset {
+            val long = length.toPx() * if (face == ClockFace.RAYS) 1.5f else 1f
+            fun at(turn: Float, inward: Float): Offset {
                 val angle = (turn - .25f) * 2 * PI.toFloat()
-                return middle + Offset(cos(angle), sin(angle)) * reach
+                return middle + Offset(cos(angle), sin(angle)) * (r * face.reach(turn) - inward)
             }
-            val outer = Array(count) { at(it / count.toFloat(), r) }
-            val inner = Array(count) { at(it / count.toFloat(), r - long) }
+            // Dots and rays need more room than ticks, so a crowded ring gets fewer of them.
+            val marks = when {
+                count <= 72 -> count
+                face == ClockFace.DOTS -> count / 2
+                face == ClockFace.RAYS -> count / 3
+                else -> count
+            }
+            val outer = Array(marks) { at(it / marks.toFloat(), 0f) }
+            val inner = Array(marks) { at(it / marks.toFloat(), if (face == ClockFace.RAYS && it % 2 == 1) long * .6f else long) }
             val names = if (dayLabels) {
                 QUARTERS.map { (hour, name) ->
                     val text = measurer.measure(name, labelStyle)
                     // Far enough in for the hand to point at a name without touching it.
-                    text to at(dayTurn(hour), r - long - 30.dp.toPx()) - Offset(text.size.width / 2f, text.size.height / 2f)
+                    text to at(dayTurn(hour), long + 30.dp.toPx()) - Offset(text.size.width / 2f, text.size.height / 2f)
                 }
             } else {
                 emptyList()
             }
+            val band = 8 * unit
             onDrawBehind {
                 val begin = from.value
                 val reach = lit.value
-                repeat(count) { i ->
-                    // The hair more keeps a tick that sits exactly at the start from rounding to the far end.
-                    val behind = (i / count.toFloat() - begin + 1e-4f).mod(1f)
-                    val on = if (reach >= 1f) 1f else ((reach - behind) * count + .5f).coerceIn(0f, 1f)
-                    val clear = if (hands) minOf(clearOf(behind, count), clearOf(behind - reach, count)) else 1f
-                    drawLine(lerp(unlit, ink, on), outer[i], inner[i], 2.dp.toPx(), alpha = clear)
+                if (face == ClockFace.ARC) {
+                    val corner = middle - Offset(r - band / 2, r - band / 2)
+                    val box = Size(2 * r - band, 2 * r - band)
+                    drawCircle(unlit, r - band / 2, middle, style = Stroke(band))
+                    if (reach > 0f) drawArc(ink, begin * 360 - 90, reach * 360, false, corner, box, style = Stroke(band, cap = StrokeCap.Round))
+                } else {
+                    repeat(marks) { i ->
+                        // The hair more keeps a tick that sits exactly at the start from rounding to the far end.
+                        val behind = (i / marks.toFloat() - begin + 1e-4f).mod(1f)
+                        val on = if (reach >= 1f) 1f else ((reach - behind) * marks + .5f).coerceIn(0f, 1f)
+                        val clear = if (hands) minOf(clearOf(behind, marks), clearOf(behind - reach, marks)) else 1f
+                        val color = lerp(unlit, ink, on)
+                        when (face) {
+                            ClockFace.DOTS -> drawCircle(color, (2 + .8f * on) * unit, (outer[i] + inner[i]) / 2f, alpha = clear)
+                            ClockFace.RAYS -> drawLine(color, outer[i], inner[i], 4 * unit, StrokeCap.Round, alpha = clear)
+                            else -> drawLine(color, outer[i], inner[i], 2 * unit, alpha = clear)
+                        }
+                    }
                 }
-                dots.forEach { drawCircle(colors.onSurfaceVariant, 2.5f.dp.toPx(), at(it, r - long - 9.dp.toPx())) }
+                dots.forEach { drawCircle(colors.onSurfaceVariant, 2.5f * unit, at(it, long + 9.dp.toPx())) }
                 names.forEach { (text, corner) -> drawText(text, topLeft = corner) }
                 if (hands) {
-                    drawLine(ink, at(begin, r), at(begin, r - long - 5.dp.toPx()), 3.dp.toPx(), StrokeCap.Round)
-                    val shown = (reach * count).coerceIn(0f, 1f)
-                    drawLine(
-                        accent, at(begin + reach, r + 1.dp.toPx()), at(begin + reach, r - long - 11.dp.toPx()), 4.dp.toPx(), StrokeCap.Round, alpha = shown
-                    )
+                    val shown = (reach * marks).coerceIn(0f, 1f)
+                    val end = begin + reach
+                    when (face) {
+                        ClockFace.DOTS -> {
+                            drawCircle(ink, 5 * unit, at(begin, long / 2))
+                            drawCircle(accent, 7 * unit, at(end, long / 2), alpha = shown)
+                        }
+                        ClockFace.ARC -> {
+                            drawCircle(ink, 7 * unit, at(begin, band / 2))
+                            drawCircle(accent, 9 * unit, at(end, band / 2), alpha = shown)
+                        }
+                        else -> {
+                            val thick = if (face == ClockFace.RAYS) 2 * unit else 0f
+                            drawLine(ink, at(begin, 0f), at(begin, long + 5 * unit), 3 * unit + thick, StrokeCap.Round)
+                            drawLine(accent, at(end, -1 * unit), at(end, long + 11 * unit), 4 * unit + thick, StrokeCap.Round, alpha = shown)
+                        }
+                    }
                 }
             }
         },
         contentAlignment = Alignment.Center,
         content = content
+    )
+}
+
+/** A clock with hands. As on an old alarm clock, a third one in the accent points at the time it will ring. */
+@Composable
+fun AnalogClock(now: Long, alarm: Long?, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val hour = rememberTurn(hourOfDay(now) / 12)
+    val minute = rememberTurn(hourOfDay(now) % 1f)
+    val rings = rememberTurn(if (alarm == null) 0f else hourOfDay(alarm) / 12)
+    val measurer = rememberTextMeasurer()
+    val ink = colors.onBackground
+    val (time, period) = AlarmScheduler.formatTime12Hour(now)
+    Spacer(
+        modifier.semantics { contentDescription = "الساعة $time $period" }.drawWithCache {
+            val unit = (size.minDimension / 160.dp.toPx()).coerceAtMost(1f).dp.toPx()
+            val r = size.minDimension / 2 - 1.dp.toPx()
+            val middle = Offset(size.width / 2, size.height / 2)
+            fun at(turn: Float, reach: Float): Offset {
+                val angle = (turn - .25f) * 2 * PI.toFloat()
+                return middle + Offset(cos(angle), sin(angle)) * reach
+            }
+            val numbers = if (r < 80.dp.toPx()) emptyList() else {
+                val style = clockStyle((r * .17f).toSp()).copy(color = ink)
+                (1..12).map { n -> measurer.measure(n.toString(), style).let { it to at(n / 12f, r * .77f) - Offset(it.size.width / 2f, it.size.height / 2f) } }
+            }
+            onDrawBehind {
+                repeat(60) { i ->
+                    val full = i % 5 == 0
+                    drawLine(if (full) ink else colors.unlit, at(i / 60f, r), at(i / 60f, r - (if (full) 12 else 7) * unit), (if (full) 3 else 2) * unit)
+                }
+                numbers.forEach { (text, corner) -> drawText(text, topLeft = corner) }
+                if (alarm != null) drawLine(colors.hand, at(rings.value, -r * .12f), at(rings.value, r * .6f), 3 * unit, StrokeCap.Round)
+                drawLine(ink, middle, at(hour.value, r * .46f), 8 * unit, StrokeCap.Round)
+                drawLine(ink, at(minute.value, -r * .12f), at(minute.value, r * .84f), 4 * unit, StrokeCap.Round)
+                drawCircle(ink, 7 * unit, middle)
+                drawCircle(if (alarm != null) colors.hand else colors.background, 3 * unit, middle)
+            }
+        }
     )
 }
 
@@ -176,7 +272,7 @@ fun TickLine(progress: Float, modifier: Modifier = Modifier, ringing: Boolean = 
     )
 }
 
-/** A ruler pulled under a fixed hand: one tick is one minute, and larger numbers lie to the left. */
+/** A ruler pulled under a fixed hand: one tick is one minute, and larger numbers lie to the left. Both sides of zero count up from it. */
 @Composable
 fun TickRuler(value: Int, range: IntRange, onValue: (Int) -> Unit, description: String, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
@@ -224,7 +320,7 @@ fun TickRuler(value: Int, range: IntRange, onValue: (Int) -> Unit, description: 
             }
             .drawWithCache {
                 val names = (range.first..range.last).filter { it % 15 == 0 || it == range.first }
-                    .associateWith { measurer.measure(it.toString(), labelStyle) }
+                    .associateWith { measurer.measure(abs(it).toString(), labelStyle) }
                 onDrawBehind {
                     val middle = size.width / 2
                     val shown = (middle / gap).toInt() + 1

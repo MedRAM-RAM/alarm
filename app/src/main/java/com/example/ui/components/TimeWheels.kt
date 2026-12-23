@@ -85,7 +85,7 @@ fun TimeWheels(hour: Int, minute: Int, onChange: (hour: Int, minute: Int) -> Uni
 @Composable
 private fun HalfDay(text: String, description: String, selected: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val plate by animateColorAsState(if (selected) colors.primary else colors.background, tween(180), label = "half")
+    val plate by animateColorAsState(if (selected) colors.primary else colors.primary.copy(alpha = 0f), tween(180), label = "half")
     val ink by animateColorAsState(if (selected) colors.onPrimary else colors.onSurfaceVariant, tween(180), label = "half_text")
     Box(
         Modifier

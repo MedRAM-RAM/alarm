@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.example.alarm.AlarmScheduler
 import com.example.data.local.AlarmEntity
+import com.example.data.local.ClockFace
+import com.example.ui.components.AnalogClock
 import com.example.ui.components.Dates
 import com.example.ui.components.IconAction
 import com.example.ui.components.RollingText
@@ -44,6 +46,7 @@ import com.example.ui.components.TickRing
 import com.example.ui.components.rememberNow
 import com.example.ui.icons.Icons
 import com.example.ui.theme.FajrAlarmTheme
+import com.example.ui.theme.LocalClockFace
 import com.example.ui.theme.clockStyle
 import kotlinx.coroutines.delay
 
@@ -90,26 +93,40 @@ fun NightstandScreen(alarms: List<AlarmEntity>, onClose: () -> Unit) {
             val (time, period) = AlarmScheduler.formatTime12Hour(now)
             val minutes = (now / 60_000L).toInt()
             val ring = minOf(maxWidth - 48.dp, maxHeight - 48.dp, 520.dp)
-            // The minute hand of the hour, one tick for each minute gone.
-            TickRing(
-                60, 0f, time.substringAfter(':').toInt() / 60f,
-                Modifier
-                    // A few pixels every minute, so nothing ever burns into an OLED screen.
-                    .offset { IntOffset(((minutes % 9) - 4) * 3, ((minutes / 9 % 9) - 4) * 3) }
-                    .graphicsLayer { alpha = light }
-                    .size(ring),
-                length = 14.dp
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    val digits = with(LocalDensity.current) { (ring * .25f).toSp() }
-                    RollingText(time, clockStyle(digits, FontWeight.Light), colors.onBackground, description = "$time $period")
-                    Text(Dates.full(now), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
-                    AlarmScheduler.nextRing(alarms, now)?.let { (_, at) ->
-                        val (ringTime, half) = AlarmScheduler.formatTime12Hour(at)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Alarm, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
-                            Text("${Dates.relativeDay(at, now)} $ringTime $half", style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
-                        }
+            val calm = Modifier
+                // A few pixels every minute, so nothing ever burns into an OLED screen.
+                .offset { IntOffset(((minutes % 9) - 4) * 3, ((minutes / 9 % 9) - 4) * 3) }
+                .graphicsLayer { alpha = light }
+            val next = AlarmScheduler.nextRing(alarms, now)?.second
+            val written = @Composable {
+                Text(Dates.full(now), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+                if (next != null) {
+                    val (ringTime, half) = AlarmScheduler.formatTime12Hour(next)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Alarm, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+                        Text("${Dates.relativeDay(next, now)} $ringTime $half", style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+                    }
+                }
+            }
+            if (LocalClockFace.current == ClockFace.HANDS) {
+                if (maxWidth > maxHeight) {
+                    Row(calm, Arrangement.spacedBy(48.dp), Alignment.CenterVertically) {
+                        AnalogClock(now, next, Modifier.size(ring))
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { written() }
+                    }
+                } else {
+                    Column(calm, Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
+                        AnalogClock(now, next, Modifier.padding(bottom = 28.dp).size(ring * .9f))
+                        written()
+                    }
+                }
+            } else {
+                // The minute hand of the hour, one tick for each minute gone.
+                TickRing(60, 0f, time.substringAfter(':').toInt() / 60f, calm.size(ring), length = 14.dp) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        val digits = with(LocalDensity.current) { (ring * .25f).toSp() }
+                        RollingText(time, clockStyle(digits, FontWeight.Light), colors.onBackground, description = "$time $period")
+                        written()
                     }
                 }
             }

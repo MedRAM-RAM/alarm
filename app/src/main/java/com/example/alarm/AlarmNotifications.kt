@@ -11,12 +11,15 @@ import androidx.core.app.NotificationCompat
 import com.example.MainActivity
 import com.example.R
 import com.example.data.local.AlarmEntity
+import com.example.data.local.DismissMethod
 
 object AlarmNotifications {
     const val RINGING_ID = 9001
     const val RINGING_CHANNEL = "fajr_alarm_ringing_channel"
     private const val QUIET_CHANNEL = "fajr_alarm_ringing_quiet"
     private const val MISSED_CHANNEL = "fajr_alarm_missed"
+    const val WATCH_ID = 9002
+    private const val WATCH_CHANNEL = "fajr_alarm_watch"
 
     /**
      * [onScreen] is true while the ringing screen is in front: the notification then stays quiet
@@ -75,10 +78,55 @@ object AlarmNotifications {
         manager(context).notify("missed", alarm.id.toInt(), notification)
     }
 
-    private fun snoozeIntent(context: Context) = PendingIntent.getService(
+    /**
+     * Watches leave ongoing notifications on the phone, and the one of the ringing is ongoing. This one reaches
+     * them, whatever their make, through the app that pairs them. [times] counts the buzzes.
+     */
+    fun buzzWatch(context: Context, ringing: Ringing, times: Int) = sendToWatch(
+        context,
+        ringing.alarm.label.ifBlank { "حان وقت الاستيقاظ" },
+        AlarmScheduler.formatTime12Hour(System.currentTimeMillis()).let { (time, period) -> "$time $period" } +
+            // Some watches keep still for a text they have just shown.
+            if (times > 1) " · التنبيه $times" else ""
+    ) {
+        if (ringing.canSnooze) {
+            addAction(R.drawable.ic_alarm, "غفوة ${minutesAr(ringing.alarm.snoozeMinutes)}", snoozeIntent(context))
+        }
+        // The other challenges are there to be solved on the phone.
+        if (ringing.alarm.getDismissMethodEnum() == DismissMethod.SLIDE) {
+            addAction(R.drawable.ic_stat_fajr, "إيقاف", serviceIntent(context, AlarmRingingService.ACTION_DISMISS_ALARM))
+        }
+    }
+
+    /** Shows at once whether the watch gets anything from this app. */
+    fun tryWatch(context: Context) = sendToWatch(
+        context, "تجربة تنبيه الساعة",
+        "إن لم يصل إلى ساعتك، فاسمح في تطبيقها بإشعارات «${context.getString(R.string.app_name)}»، حتى وشاشة الهاتف مضاءة"
+    )
+
+    fun calmWatch(context: Context) = manager(context).cancel(WATCH_ID)
+
+    private fun sendToWatch(context: Context, title: String, text: String, actions: NotificationCompat.Builder.() -> Unit = {}) {
+        createChannels(context)
+        val notification = NotificationCompat.Builder(context, WATCH_CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_fajr)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setTimeoutAfter(60_000L)
+            .apply(actions)
+            .build()
+        manager(context).notify(WATCH_ID, notification)
+    }
+
+    private fun snoozeIntent(context: Context) = serviceIntent(context, AlarmRingingService.ACTION_SNOOZE_ALARM)
+
+    private fun serviceIntent(context: Context, action: String) = PendingIntent.getService(
         context,
         0,
-        Intent(context, AlarmRingingService::class.java).setAction(AlarmRingingService.ACTION_SNOOZE_ALARM),
+        Intent(context, AlarmRingingService::class.java).setAction(action),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
@@ -93,7 +141,12 @@ object AlarmNotifications {
             listOf(
                 channel(RINGING_CHANNEL, "رنين المنبه", NotificationManager.IMPORTANCE_HIGH).apply { setBypassDnd(true) },
                 channel(QUIET_CHANNEL, "الرنين أثناء حل التحدي", NotificationManager.IMPORTANCE_LOW),
-                channel(MISSED_CHANNEL, "منبهات فاتتك", NotificationManager.IMPORTANCE_DEFAULT)
+                channel(MISSED_CHANNEL, "منبهات فاتتك", NotificationManager.IMPORTANCE_DEFAULT),
+                channel(WATCH_CHANNEL, "تنبيه الساعة الذكية", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    // A watch only buzzes for what the phone buzzes for; a millisecond is enough, and nobody feels it.
+                    vibrationPattern = longArrayOf(0, 1)
+                    enableVibration(true)
+                }
             )
         )
     }

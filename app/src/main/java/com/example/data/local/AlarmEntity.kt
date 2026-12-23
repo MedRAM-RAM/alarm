@@ -29,7 +29,12 @@ data class AlarmEntity(
     /** The time last handed to AlarmManager: tells a missed one-shot from a future one after a reboot. */
     val nextTriggerMillis: Long = 0L,
     /** Quick naps are removed once finished instead of piling up as disabled alarms. */
-    val deleteAfterUse: Boolean = false
+    val deleteAfterUse: Boolean = false,
+    /**
+     * Minutes from Fajr, negative before it, for an alarm that follows the prayer; null for one at a fixed time.
+     * [hour] and [minute] then hold its next ring, renewed each time it is stored.
+     */
+    val fajrOffset: Int? = null
 ) : java.io.Serializable { // An unsaved draft in the editor survives rotation.
     fun getDismissMethodEnum(): DismissMethod =
         runCatching { DismissMethod.valueOf(dismissMethod) }.getOrDefault(DismissMethod.WORD)
@@ -70,10 +75,14 @@ data class AlarmEntity(
             snoozeMinutes = snoozeMinutes.coerceIn(1, 60),
             maxSnoozes = maxSnoozes.coerceIn(0, 10),
             skippedUntilMillis = skippedUntilMillis.coerceAtLeast(0L),
-            soundPreset = getSoundPresetEnum().name
+            soundPreset = getSoundPresetEnum().name,
+            fajrOffset = fajrOffset?.coerceIn(FAJR_OFFSETS)
         )
     }
 }
+
+/** How far from Fajr an alarm may stand, in minutes. */
+val FAJR_OFFSETS = -120..60
 
 @Entity(tableName = "wake_history")
 data class WakeHistoryEntity(

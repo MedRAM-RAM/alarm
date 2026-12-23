@@ -2,6 +2,7 @@ package com.example.data.local
 
 import com.example.alarm.AlarmScheduler
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.Calendar
@@ -9,10 +10,12 @@ import java.util.Calendar
 class AlarmRepository(
     private val alarmDao: AlarmDao,
     private val scheduler: AlarmScheduler,
+    private val places: PrayerPlaceStore,
     private val onScheduleChanged: () -> Unit = {}
 ) {
     val allAlarms: Flow<List<AlarmEntity>> = alarmDao.getAllAlarms()
     val wakeHistory: Flow<List<WakeHistoryEntity>> = alarmDao.getAllWakeHistory()
+    val prayerPlace: StateFlow<PrayerPlace?> = places.place
 
     // Changes are read-modify-write, and the ringing service may be touching the same row.
     private val lock = Mutex()
@@ -24,17 +27,16 @@ class AlarmRepository(
     /** Rings [minutes] from now and leaves nothing behind in the list; returns the ring time. */
     suspend fun startNap(minutes: Int, method: DismissMethod = DismissMethod.SHAPES): Long = lock.withLock {
         val target = AlarmScheduler.computeQuickNapTargetMillis(minutes = minutes)
-        val time = Calendar.getInstance().apply { timeInMillis = target }
         store(
             AlarmEntity(
-                hour = time.get(Calendar.HOUR_OF_DAY),
-                minute = time.get(Calendar.MINUTE),
+                hour = 0,
+                minute = 0,
                 label = "قيلولة",
                 dismissMethod = method.name,
                 snoozeMinutes = 5,
                 soundPreset = SoundPreset.GENTLE_DAWN.name,
                 deleteAfterUse = true
-            )
+            ).at(target)
         )
         target
     }
@@ -49,7 +51,7 @@ class AlarmRepository(
 
     suspend fun skipNextOccurrence(id: Long) = update(id) {
         if (it.repeatDaysBitmask == 0 || !it.isEnabled) return@update it
-        val next = AlarmScheduler.computeNextTriggerMillis(it.copy(skippedUntilMillis = 0L))
+        val next = AlarmScheduler.computeNextTriggerMillis(it.copy(skippedUntilMillis = 0L), place = places.place.value)
         it.copy(skippedUntilMillis = next + 60_000L)
     }
 
@@ -78,6 +80,12 @@ class AlarmRepository(
             snoozedUntilMillis = AlarmScheduler.computeSnoozeTargetMillis(snoozeMinutes = it.snoozeMinutes),
             snoozeCount = it.snoozeCount + 1
         )
+    }
+
+    /** Every alarm that follows Fajr moves with it. */
+    suspend fun setPrayerPlace(place: PrayerPlace) = lock.withLock {
+        places.save(place)
+        alarmDao.getAllAlarmsOnce().filter { it.fajrOffset != null }.forEach { store(it) }
     }
 
     /** Ends the ring or its pending snooze. [challengeSeconds] is null when nobody solved the challenge. */
@@ -127,8 +135,10 @@ class AlarmRepository(
 
     /** The one place that writes an alarm, so the stored row and AlarmManager cannot disagree. */
     private suspend fun store(alarm: AlarmEntity): Long {
-        val safe = alarm.normalizedForStorage()
-        val next = if (safe.isEnabled) AlarmScheduler.computeNextTriggerMillis(safe) else 0L
+        val clean = alarm.normalizedForStorage()
+        val ring = AlarmScheduler.computeNextTriggerMillis(clean, place = places.place.value)
+        val safe = if (clean.fajrOffset == null) clean else clean.at(ring)
+        val next = if (safe.isEnabled) ring else 0L
         val created = if (safe.id == 0L) System.currentTimeMillis() else safe.createdAt
         val id = alarmDao.insertAlarm(safe.copy(nextTriggerMillis = next, createdAt = created))
         if (next > 0L) scheduler.schedule(id, next) else scheduler.cancel(id)
@@ -139,6 +149,11 @@ class AlarmRepository(
         }
         onScheduleChanged()
         return id
+    }
+
+    private fun AlarmEntity.at(millis: Long): AlarmEntity {
+        val time = Calendar.getInstance().apply { timeInMillis = millis }
+        return copy(hour = time.get(Calendar.HOUR_OF_DAY), minute = time.get(Calendar.MINUTE))
     }
 
     private suspend fun remove(id: Long) {

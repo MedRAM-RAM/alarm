@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,6 +31,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,14 +49,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -65,24 +77,33 @@ import kotlinx.coroutines.launch
 /** Readable in width on tablets, 24 from the edges on phones. */
 fun Modifier.pageWidth(): Modifier = widthIn(max = 600.dp).fillMaxWidth()
 
-/** What goes on below the bottom edge fades into [ground] there instead of being cut off; [more] says from 0 to 1 how much there is. */
-fun Modifier.fadeBelow(ground: Color, more: () -> Float): Modifier = drawWithContent {
-    drawContent()
+/** What goes on below the bottom edge fades out there instead of being cut off; [more] says from 0 to 1 how much there is. */
+fun Modifier.fadeBelow(more: () -> Float): Modifier = drawWithContent {
+    val left = 1f - more()
+    if (left == 1f) return@drawWithContent drawContent()
+    // Only the strip that fades goes through a layer of its own, so any ground can lie behind it.
     val top = size.height - 28.dp.toPx()
-    drawRect(Brush.verticalGradient(listOf(ground.copy(alpha = 0f), ground), top, size.height), Offset(0f, top), alpha = more())
+    val page = this
+    clipRect(bottom = top) { page.drawContent() }
+    drawContext.canvas.saveLayer(Rect(0f, top, size.width, size.height), Paint())
+    clipRect(top = top) {
+        page.drawContent()
+        drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Black.copy(alpha = left)), top, size.height), Offset(0f, top), blendMode = BlendMode.DstIn)
+    }
+    drawContext.canvas.restore()
 }
 
 @Composable
-fun Modifier.scrollingPage(ground: Color): Modifier {
+fun Modifier.scrollingPage(): Modifier {
     val scroll = rememberScrollState()
     val soon = with(LocalDensity.current) { 28.dp.toPx() }
-    return fadeBelow(ground) { ((scroll.maxValue - scroll.value) / soon).coerceIn(0f, 1f) }.verticalScroll(scroll)
+    return fadeBelow { ((scroll.maxValue - scroll.value) / soon).coerceIn(0f, 1f) }.verticalScroll(scroll)
 }
 
 /** A scrolling tab page under a heading that says how things stand. */
 @Composable
 fun Page(title: String, hint: String? = null, trailing: @Composable RowScope.() -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
-    Box(Modifier.fillMaxSize().scrollingPage(MaterialTheme.colorScheme.background), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.fillMaxSize().scrollingPage(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.pageWidth().statusBarsPadding().padding(top = 16.dp, bottom = 32.dp)) {
             Row(Modifier.padding(start = 24.dp, end = 12.dp)) {
                 Heading(title, hint, Modifier.weight(1f).appear())
@@ -168,6 +189,35 @@ fun SwitchLine(icon: ImageVector, title: String, detail: String?, checked: Boole
         icon, detail
     ) { Toggle(checked, null) }
 
+/** A line to type in. */
+@Composable
+fun TextLine(text: String, hint: String, icon: ImageVector, description: String = hint, onChange: (String) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val focus = LocalFocusManager.current
+    BasicTextField(
+        text,
+        { onChange(it.take(60)) },
+        Modifier.fillMaxWidth().semantics { contentDescription = description },
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
+        singleLine = true,
+        cursorBrush = SolidColor(colors.onSurface),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions { focus.clearFocus() },
+        decorationBox = { field ->
+            Row(
+                Modifier.defaultMinSize(minHeight = 60.dp).padding(horizontal = 12.dp),
+                Arrangement.spacedBy(16.dp), Alignment.CenterVertically
+            ) {
+                Icon(icon, null, Modifier.size(22.dp), tint = colors.onSurface)
+                Box(Modifier.weight(1f)) {
+                    if (text.isEmpty()) Text(hint, style = MaterialTheme.typography.bodyLarge, color = colors.outline)
+                    field()
+                }
+            }
+        }
+    )
+}
+
 /** One of the choices in a sheet, with a tick on the chosen one. */
 @Composable
 fun ChoiceLine(title: String, chosen: Boolean, onClick: () -> Unit, icon: ImageVector? = null, detail: String? = null) =
@@ -189,6 +239,7 @@ fun Sheet(title: String, onDismiss: () -> Unit, done: Boolean = false, content: 
     val close = { scope.launch { state.hide() }.invokeOnCompletion { onDismiss() }; Unit }
     ModalBottomSheet(
         onDismiss,
+        Modifier.statusBarsPadding(),
         sheetMaxWidth = 560.dp,
         sheetState = state,
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
@@ -203,7 +254,7 @@ fun Sheet(title: String, onDismiss: () -> Unit, done: Boolean = false, content: 
             style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface
         )
         Column(
-            Modifier.weight(1f, fill = false).fillMaxWidth().scrollingPage(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 12.dp)
+            Modifier.weight(1f, fill = false).fillMaxWidth().imePadding().scrollingPage().padding(horizontal = 12.dp)
         ) { content(close) }
         if (done) MainButton("تم", close, Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 16.dp))
         Spacer(Modifier.navigationBarsPadding().height(16.dp))

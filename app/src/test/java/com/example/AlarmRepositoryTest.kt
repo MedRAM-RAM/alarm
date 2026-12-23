@@ -9,6 +9,8 @@ import com.example.alarm.AlarmScheduler
 import com.example.data.local.AlarmEntity
 import com.example.data.local.AlarmRepository
 import com.example.data.local.AppDatabase
+import com.example.data.local.City
+import com.example.data.local.PrayerPlaceStore
 import com.example.data.local.RepeatDays
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -33,7 +35,7 @@ class AlarmRepositoryTest {
 
     @Before fun open() {
         database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
-        alarms = AlarmRepository(database.alarmDao(), AlarmScheduler(context))
+        alarms = AlarmRepository(database.alarmDao(), AlarmScheduler(context), PrayerPlaceStore(context))
     }
 
     @After fun close() = database.close()
@@ -99,6 +101,29 @@ class AlarmRepositoryTest {
         assertEquals(first, pending()[AlarmReceiver.ACTION_TRIGGER_ALARM])
     }
 
+    @Test fun fajrAlarmMovesWithThePlaceAndTheDay() = runBlocking {
+        val riyadh = City.all.first { it.name == "الرياض" }.place
+        val id = alarms.saveAlarm(AlarmEntity(hour = 5, minute = 0, repeatDaysBitmask = RepeatDays.EVERY_DAY, fajrOffset = -10))
+        alarms.setPrayerPlace(riyadh)
+        val now = System.currentTimeMillis()
+        val alarm = stored(id)
+        assertEquals(AlarmScheduler.computeNextTriggerMillis(alarm, now, riyadh), alarm.nextTriggerMillis)
+        assertEquals(alarm.nextTriggerMillis, pending()[AlarmReceiver.ACTION_TRIGGER_ALARM])
+        // The hour and minute shown everywhere are those of the next ring.
+        assertEquals(alarm.nextTriggerMillis, AlarmScheduler.computeNextTriggerMillis(alarm, now))
+        // Read again as after a restart.
+        assertEquals(riyadh, PrayerPlaceStore(context).place.value)
+
+        alarms.skipNextOccurrence(id)
+        val dayAfter = AlarmScheduler.computeNextTriggerMillis(alarm, alarm.nextTriggerMillis, riyadh)
+        assertEquals(dayAfter, stored(id).nextTriggerMillis)
+        alarms.clearSkipNext(id)
+        assertEquals(alarm.nextTriggerMillis, stored(id).nextTriggerMillis)
+
+        alarms.setPrayerPlace(City.all.first { it.name == "الرباط" }.place)
+        assertTrue(stored(id).nextTriggerMillis != alarm.nextTriggerMillis)
+    }
+
     @Test fun afterRebootALateRingStillGoesOffAndAMissedOneIsReported() = runBlocking {
         val once = alarms.saveAlarm(inMinutes(60))
         val ring = stored(once).nextTriggerMillis
@@ -130,7 +155,7 @@ class AlarmRepositoryTest {
             it.version = 2
         }
         val old = AppDatabase.open(context)
-        val moved = AlarmRepository(old.alarmDao(), AlarmScheduler(context))
+        val moved = AlarmRepository(old.alarmDao(), AlarmScheduler(context), PrayerPlaceStore(context))
         assertTrue(moved.rescheduleAll().isEmpty())
         val alarm = moved.getAllAlarmsOnce().single()
         assertEquals(listOf(7L, 4, 45, "الفجر", "MATH", 5, 2), alarm.run { listOf(id, hour, minute, label, dismissMethod, snoozeMinutes, maxSnoozes) })

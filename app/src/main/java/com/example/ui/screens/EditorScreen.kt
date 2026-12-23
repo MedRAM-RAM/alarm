@@ -4,11 +4,13 @@ import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
@@ -19,7 +21,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,10 +31,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,16 +44,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.example.alarm.AlarmScheduler
@@ -64,7 +60,9 @@ import com.example.alarm.AlarmTonePlayer
 import com.example.alarm.minutesAr
 import com.example.data.local.AlarmEntity
 import com.example.data.local.DismissMethod
+import com.example.data.local.FAJR_OFFSETS
 import com.example.data.local.PatternMode
+import com.example.data.local.PrayerPlace
 import com.example.data.local.RepeatDays
 import com.example.data.local.SoundPreset
 import com.example.data.local.WordDifficulty
@@ -74,29 +72,45 @@ import com.example.ui.components.Dates
 import com.example.ui.components.Group
 import com.example.ui.components.IconAction
 import com.example.ui.components.MainButton
+import com.example.ui.components.MethodSheet
 import com.example.ui.components.OpenLine
 import com.example.ui.components.PatternGrid
+import com.example.ui.components.PlaceSheet
 import com.example.ui.components.QuietButton
+import com.example.ui.components.RollingText
 import com.example.ui.components.Segmented
 import com.example.ui.components.Sheet
 import com.example.ui.components.SwitchLine
+import com.example.ui.components.TextLine
+import com.example.ui.components.TickRuler
 import com.example.ui.components.TimeWheels
 import com.example.ui.components.appear
 import com.example.ui.components.icon
+import com.example.ui.components.offsetText
 import com.example.ui.components.pageWidth
 import com.example.ui.components.scrollingPage
 import com.example.ui.icons.Icons
 import com.example.ui.theme.Give
 import com.example.ui.theme.Settle
+import com.example.ui.theme.clockStyle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.Calendar
 
-private enum class Choosing { CHALLENGE, TONE, SNOOZE }
+private enum class Choosing { CHALLENGE, TONE, SNOOZE, PLACE, METHOD }
 
 @Composable
-fun EditorScreen(initial: AlarmEntity, now: Long, actions: AlarmActions, onSave: (AlarmEntity) -> Unit, onClose: () -> Unit) {
+fun EditorScreen(
+    initial: AlarmEntity,
+    now: Long,
+    place: PrayerPlace?,
+    actions: AlarmActions,
+    onPlace: (PrayerPlace) -> Unit,
+    onSave: (AlarmEntity) -> Unit,
+    onClose: () -> Unit
+) {
     var draft by rememberSaveable { mutableStateOf(initial) }
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
     var choosing by rememberSaveable { mutableStateOf<Choosing?>(null) }
@@ -105,8 +119,19 @@ fun EditorScreen(initial: AlarmEntity, now: Long, actions: AlarmActions, onSave:
     val leave = { if (draft == initial) onClose() else confirmLeave = true }
     BackHandler(draft != initial, leave)
 
+    val ringsAt = remember(draft, place, now) { AlarmScheduler.computeNextTriggerMillis(draft.copy(skippedUntilMillis = 0L), now, place) }
+
+    fun followFajr() {
+        draft = draft.copy(
+            fajrOffset = initial.fajrOffset ?: 0,
+            label = draft.label.ifBlank { "صلاة الفجر" },
+            // A new one starts out as what a prayer is: daily.
+            repeatDaysBitmask = if (initial.id == 0L && draft.repeatDaysBitmask == 0) RepeatDays.EVERY_DAY else draft.repeatDaysBitmask
+        )
+    }
+
     fun save() {
-        val rescheduled = draft.hour != initial.hour || draft.minute != initial.minute ||
+        val rescheduled = draft.hour != initial.hour || draft.minute != initial.minute || draft.fajrOffset != initial.fajrOffset ||
             draft.repeatDaysBitmask != initial.repeatDaysBitmask
         onSave(
             draft.copy(
@@ -120,7 +145,7 @@ fun EditorScreen(initial: AlarmEntity, now: Long, actions: AlarmActions, onSave:
     }
 
     Column(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().imePadding(),
+        Modifier.fillMaxSize().statusBarsPadding().imePadding(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -136,13 +161,47 @@ fun EditorScreen(initial: AlarmEntity, now: Long, actions: AlarmActions, onSave:
                 }
             }
         }
-        Column(Modifier.weight(1f).scrollingPage(MaterialTheme.colorScheme.background), horizontalAlignment = Alignment.CenterHorizontally) {
-            TimeWheels(draft.hour, draft.minute, { h, m -> draft = draft.copy(hour = h, minute = m) }, Modifier.appear())
-            RingsAt(draft, now)
+        Column(Modifier.weight(1f).scrollingPage(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Segmented(
+                listOf(false, true), draft.fajrOffset != null,
+                { fajr ->
+                    if (!fajr) {
+                        // The wheels start from the time that was shown.
+                        val time = Calendar.getInstance().apply { timeInMillis = ringsAt }
+                        draft = draft.copy(fajrOffset = null, hour = time.get(Calendar.HOUR_OF_DAY), minute = time.get(Calendar.MINUTE))
+                    } else if (place == null) {
+                        choosing = Choosing.PLACE
+                    } else {
+                        followFajr()
+                    }
+                },
+                Modifier.appear().pageWidth().padding(horizontal = 24.dp, vertical = 8.dp)
+            ) { if (it) "مع الفجر" else "وقت محدد" }
+            AnimatedContent(
+                draft.fajrOffset != null,
+                transitionSpec = {
+                    (fadeIn(tween(300, 80)) + scaleIn(tween(420, easing = Settle), .94f)) togetherWith fadeOut(tween(140)) using SizeTransform { _, _ -> tween(420, easing = Settle) }
+                },
+                contentAlignment = Alignment.Center, label = "time"
+            ) { fajr ->
+                if (fajr) FajrTime(ringsAt, draft.fajrOffset ?: 0) { draft = draft.copy(fajrOffset = it) }
+                else TimeWheels(draft.hour, draft.minute, { h, m -> draft = draft.copy(hour = h, minute = m) }, Modifier.appear())
+            }
+            RingsAt(ringsAt, now)
             Column(Modifier.pageWidth().padding(top = 24.dp, bottom = 16.dp), Arrangement.spacedBy(16.dp)) {
+                AnimatedVisibility(
+                    draft.fajrOffset != null && place != null,
+                    enter = expandVertically(tween(420, easing = Settle)) + fadeIn(tween(260, 100)),
+                    exit = shrinkVertically(tween(360, easing = Settle)) + fadeOut(tween(140))
+                ) {
+                    Group(null) {
+                        OpenLine(Icons.Pin, "مكان الصلاة", place?.name.orEmpty()) { choosing = Choosing.PLACE }
+                        OpenLine(Icons.Sunrise, "طريقة الحساب", place?.method?.titleAr.orEmpty()) { choosing = Choosing.METHOD }
+                    }
+                }
                 Group(null, Modifier.appear(1)) { Repeat(draft) { draft = it } }
                 Group(null, Modifier.appear(2)) {
-                    Name(draft.label) { draft = draft.copy(label = it) }
+                    TextLine(draft.label, "الاسم، مثل: موعد الطبيب", Icons.Tag, description = "اسم المنبه") { draft = draft.copy(label = it) }
                     val method = draft.getDismissMethodEnum()
                     val detail = when (method) {
                         DismissMethod.WORD -> " · " + draft.getWordDifficultyEnum().titleAr
@@ -172,6 +231,8 @@ fun EditorScreen(initial: AlarmEntity, now: Long, actions: AlarmActions, onSave:
         Choosing.CHALLENGE -> ChallengeSheet(draft, { draft = it }) { choosing = null }
         Choosing.TONE -> ToneSheet(draft.getSoundPresetEnum(), { draft = draft.copy(soundPreset = it.name) }) { choosing = null }
         Choosing.SNOOZE -> SnoozeSheet(draft, { draft = it }) { choosing = null }
+        Choosing.PLACE -> PlaceSheet(place, { onPlace(it); if (draft.fajrOffset == null) followFajr() }) { choosing = null }
+        Choosing.METHOD -> place?.let { MethodSheet(it, now, onPlace) { choosing = null } }
         null -> Unit
     }
     if (confirmLeave) {
@@ -182,11 +243,21 @@ fun EditorScreen(initial: AlarmEntity, now: Long, actions: AlarmActions, onSave:
     }
 }
 
+/** The time of the prayer in the place of the wheels, and a ruler to ring before or after it. */
 @Composable
-private fun RingsAt(draft: AlarmEntity, now: Long) {
-    val at = remember(draft.hour, draft.minute, draft.repeatDaysBitmask, now) {
-        AlarmScheduler.computeNextTriggerMillis(draft.copy(skippedUntilMillis = 0L), now)
+private fun FajrTime(at: Long, offset: Int, onOffset: (Int) -> Unit) = Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+    val colors = MaterialTheme.colorScheme
+    val (time, period) = AlarmScheduler.formatTime12Hour(at)
+    Row(Modifier.padding(top = 12.dp)) {
+        RollingText(time, clockStyle(64.sp), colors.onBackground, Modifier.alignByBaseline(), description = "$time $period")
+        Text(period, Modifier.alignByBaseline().padding(start = 8.dp).clearAndSetSemantics { }, style = MaterialTheme.typography.headlineSmall, color = colors.onSurfaceVariant)
     }
+    Text(offsetText(offset), style = MaterialTheme.typography.titleMedium, color = colors.onBackground)
+    TickRuler(offset, FAJR_OFFSETS, onOffset, "الدقائق قبل الفجر أو بعده", Modifier.padding(top = 8.dp))
+}
+
+@Composable
+private fun RingsAt(at: Long, now: Long) {
     AnimatedContent(
         "يرن ${Dates.relativeDay(at, now)} ${AlarmScheduler.formatRemainingTimeAr(at, now)}",
         transitionSpec = { fadeIn(tween(220, 60)) togetherWith fadeOut(tween(100)) },
@@ -236,34 +307,6 @@ private fun ColumnScope.Repeat(draft: AlarmEntity, onChange: (AlarmEntity) -> Un
             else -> "العطلة"
         }
     }
-}
-
-@Composable
-private fun Name(label: String, onChange: (String) -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val focus = LocalFocusManager.current
-    BasicTextField(
-        label,
-        { onChange(it.take(60)) },
-        Modifier.fillMaxWidth().semantics { contentDescription = "اسم المنبه" },
-        textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
-        singleLine = true,
-        cursorBrush = SolidColor(colors.onSurface),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions { focus.clearFocus() },
-        decorationBox = { field ->
-            Row(
-                Modifier.defaultMinSize(minHeight = 60.dp).padding(horizontal = 12.dp),
-                Arrangement.spacedBy(16.dp), Alignment.CenterVertically
-            ) {
-                Icon(Icons.Tag, null, Modifier.size(22.dp), tint = colors.onSurface)
-                Box(Modifier.weight(1f)) {
-                    if (label.isEmpty()) Text("الاسم، مثل: صلاة الفجر", style = MaterialTheme.typography.bodyLarge, color = colors.outline)
-                    field()
-                }
-            }
-        }
-    )
 }
 
 @Composable

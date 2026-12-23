@@ -13,17 +13,23 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.FajrAlarmApplication
+import com.example.data.local.ClockFace
+import com.example.data.local.Look
 import com.example.data.local.UserPrefsState
 import com.example.ui.screens.RingingScreen
 import com.example.ui.theme.FajrAlarmTheme
+import com.example.ui.theme.Ground
+import com.example.ui.theme.Motion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 
@@ -48,7 +54,7 @@ class AlarmRingingActivity : ComponentActivity() {
             flowOf(UserPrefsState())
         }
 
-        setContent {
+        setContent(Motion.recomposer(this)) {
             val prefs by prefsFlow.collectAsStateWithLifecycle(null)
             val current by AlarmRingingService.ringing.collectAsStateWithLifecycle()
             // Outlives the ringing itself, for the greeting after the last answer.
@@ -65,20 +71,23 @@ class AlarmRingingActivity : ComponentActivity() {
                 if (shown == null) delay(3_000)
                 finish()
             }
-            FajrAlarmTheme(darkTheme = true) {
-                val ringing = shown
-                val language = prefs?.wordLanguage
-                if (ringing != null && language != null) {
-                    key(ringing.startedAt) {
-                        RingingScreen(
-                            ringing, language,
-                            onSolved = {
-                                solved = true
-                                AlarmRingingService.dismiss(this)
-                            },
-                            onSnooze = { AlarmRingingService.snooze(this) },
-                            onDone = ::leave
-                        )
+            prefs?.let { Motion.enabled = it.animationsEnabled }
+            FajrAlarmTheme(darkTheme = true, prefs?.look ?: Look.MONO, prefs?.clockFace ?: ClockFace.TICKS) {
+                Ground(Modifier.fillMaxSize()) {
+                    val ringing = shown
+                    val language = prefs?.wordLanguage
+                    if (ringing != null && language != null) {
+                        key(ringing.startedAt) {
+                            RingingScreen(
+                                ringing, language,
+                                onSolved = {
+                                    solved = true
+                                    AlarmRingingService.dismiss(this@AlarmRingingActivity)
+                                },
+                                onSnooze = { AlarmRingingService.snooze(this@AlarmRingingActivity) },
+                                onDone = ::leave
+                            )
+                        }
                     }
                 }
             }
