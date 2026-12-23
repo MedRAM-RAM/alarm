@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:icon="@drawable/ic_shortcut_new"
+        android:shortcutId="new"
+        android:shortcutShortLabel="@string/new_alarm">
+        <intent
+            android:action="com.example.NEW_ALARM"
+            android:targetClass="com.example.MainActivity"
+            android:targetPackage="com.aistudio.fajralarm.mrxkqv" />
+    </shortcut>
+    <shortcut
+        android:icon="@drawable/ic_shortcut_nap"
+        android:shortcutId="nap"
+        android:shortcutShortLabel="@string/nap">
+        <intent
+            android:action="com.example.SLEEP"
+            android:targetClass="com.example.MainActivity"
+            android:targetPackage="com.aistudio.fajralarm.mrxkqv" />
+    </shortcut>
+    <shortcut
+        android:icon="@drawable/ic_shortcut_nightstand"
+        android:shortcutId="nightstand"
+        android:shortcutShortLabel="@string/nightstand">
+        <intent
+            android:action="com.example.NIGHTSTAND"
+            android:targetClass="com.example.MainActivity"
+            android:targetPackage="com.aistudio.fajralarm.mrxkqv" />
+    </shortcut>
+</shortcuts>

@@ -1,6 +1,7 @@
 package com.example.alarm
 
 import com.example.data.local.WordDifficulty
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.random.Random
 
@@ -51,6 +52,25 @@ object AlarmChallengeGenerator {
         }
         return pool.random()
     }
+
+    /** What two spellings share: hamza seats, ة and ى, letter case, vowel marks and extra spaces are forgiven. */
+    fun simplify(text: String): String = text.trim().replace(Regex("\\s+"), " ").uppercase(Locale.ROOT)
+        .filterNot { it in '\u064B'..'\u065F' || it == '\u0670' || it == '\u0640' }
+        .map {
+            when (it) {
+                'أ', 'إ', 'آ', 'ٱ' -> 'ا'
+                'ة' -> 'ه'
+                'ى', 'ئ' -> 'ي'
+                'ؤ' -> 'و'
+                else -> it
+            }
+        }
+        .joinToString("")
+
+    /** How many letters of [word] are already typed correctly from its beginning. */
+    fun matchedPrefix(word: String, typed: String): Int = simplify(word).commonPrefixWith(simplify(typed)).length
+
+    fun isSameWord(word: String, typed: String): Boolean = simplify(word) == simplify(typed)
 
     /**
      * Generates a valid 3x3 pattern path (nodes 0..8) of length [length].
@@ -123,7 +143,7 @@ object AlarmChallengeGenerator {
             1 -> {
                 val a = Random.nextInt(35, 95)
                 val b = Random.nextInt(11, a - 5)
-                MathChallenge("$a - $b = ?", a - b)
+                MathChallenge("$a − $b = ?", a - b)
             }
             else -> {
                 val a = Random.nextInt(4, 13)

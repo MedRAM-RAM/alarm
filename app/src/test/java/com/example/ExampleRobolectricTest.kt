@@ -1,7 +1,10 @@
 package com.example
 
+import android.app.AppOpsManager
 import android.content.Context
+import android.os.Process
 import androidx.test.core.app.ApplicationProvider
+import com.example.alarm.isAutostartOff
 import com.example.data.local.UserPreferencesRepository
 import com.example.update.AppUpdater
 import kotlinx.coroutines.flow.first
@@ -14,7 +17,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowBuild
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -81,5 +86,19 @@ class ExampleRobolectricTest {
 
         val alreadyLatest = AppUpdater.selectBestRelease(json, currentVersion = "1.0.19", includePrereleases = true)
         assertNull(alreadyLatest)
+    }
+
+    @Test
+    fun autostartSwitchIsReadOnXiaomiOnly() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val ops = shadowOf(context.getSystemService(AppOpsManager::class.java))
+        fun autostart(mode: Int) = ops.setMode(10008, Process.myUid(), context.packageName, mode)
+
+        autostart(AppOpsManager.MODE_IGNORED)
+        assertFalse(isAutostartOff(context))
+        ShadowBuild.setManufacturer("Xiaomi")
+        assertTrue(isAutostartOff(context))
+        autostart(AppOpsManager.MODE_ALLOWED)
+        assertFalse(isAutostartOff(context))
     }
 }

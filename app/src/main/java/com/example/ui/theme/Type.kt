@@ -1,121 +1,67 @@
 package com.example.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.example.R
 
-val CairoFontFamily = FontFamily(
-    Font(R.font.cairo, FontWeight.Normal),
-    Font(R.font.cairo, FontWeight.Medium),
-    Font(R.font.cairo, FontWeight.SemiBold),
-    Font(R.font.cairo, FontWeight.Bold)
+/** IBM Plex Sans Arabic, cut down by tools/make_fonts.py. */
+private val Letters = FontFamily(
+    Font(R.font.fajr_regular, FontWeight.Normal),
+    Font(R.font.fajr_medium, FontWeight.Medium),
+    Font(R.font.fajr_semibold, FontWeight.SemiBold)
 )
 
-val OutfitFontFamily = FontFamily(
-    Font(R.font.outfit, FontWeight.Normal),
-    Font(R.font.outfit, FontWeight.Medium),
-    Font(R.font.outfit, FontWeight.SemiBold),
-    Font(R.font.outfit, FontWeight.Bold)
+/** Inter, cut by the same script to digits of one width and the signs around them, so a ticking clock never shifts. */
+private val Digits = FontFamily(
+    Font(R.font.clock_light, FontWeight.Light),
+    Font(R.font.clock_semibold, FontWeight.SemiBold)
+)
+
+fun clockStyle(size: TextUnit, weight: FontWeight = FontWeight.SemiBold) = TextStyle(
+    fontFamily = Digits,
+    fontWeight = weight,
+    fontSize = size,
+    lineHeight = size * 1.1f,
+    letterSpacing = if (size.value >= 28f) (-.03f).em else 0.em,
+    // On a page that runs from the right, 54 - 47 would otherwise read 47 - 54.
+    textDirection = TextDirection.Ltr,
+    platformStyle = PlatformTextStyle(includeFontPadding = false)
+)
+
+// Letters join in Arabic, so letter spacing stays at zero everywhere.
+private fun text(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) = TextStyle(
+    fontFamily = Letters,
+    fontWeight = weight,
+    fontSize = size.sp,
+    lineHeight = line.sp,
+    letterSpacing = 0.sp,
+    // Balanced lines: no single word is left over on the last one.
+    lineBreak = LineBreak.Heading
 )
 
 val FajrTypography = Typography(
-    displayLarge = TextStyle(
-        fontFamily = OutfitFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 58.sp,
-        lineHeight = 64.sp,
-        letterSpacing = (-0.5).sp,
-        fontFeatureSettings = "tnum"
-    ),
-    displayMedium = TextStyle(
-        fontFamily = OutfitFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 44.sp,
-        lineHeight = 50.sp,
-        letterSpacing = (-0.25).sp,
-        fontFeatureSettings = "tnum"
-    ),
-    displaySmall = TextStyle(
-        fontFamily = OutfitFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 36.sp,
-        lineHeight = 42.sp,
-        fontFeatureSettings = "tnum"
-    ),
-    headlineLarge = TextStyle(
-        fontFamily = CairoFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 28.sp,
-        lineHeight = 36.sp
-    ),
-    headlineMedium = TextStyle(
-        fontFamily = CairoFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 24.sp,
-        lineHeight = 32.sp
-    ),
-    headlineSmall = TextStyle(
-        fontFamily = CairoFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 20.sp,
-        lineHeight = 28.sp
-    ),
-    titleLarge = TextStyle(
-        fontFamily = CairoFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 19.sp,
-        lineHeight = 26.sp
-    ),
-    titleMedium = TextStyle(
-        fontFamily = CairoFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 17.sp,
-        lineHeight = 24.sp
-    ),
-    titleSmall = TextStyle(
-        fontFamily = CairoFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 15.sp,
-        lineHeight = 22.sp
-    ),
-    bodyLarge = TextStyle(
-        fontFamily = CairoFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 17.sp,
-        lineHeight = 25.sp
-    ),
-    bodyMedium = TextStyle(
-        fontFamily = CairoFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 15.sp,
-        lineHeight = 22.sp
-    ),
-    bodySmall = TextStyle(
-        fontFamily = CairoFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 13.sp,
-        lineHeight = 18.sp
-    ),
-    labelLarge = TextStyle(
-        fontFamily = CairoFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 15.sp,
-        lineHeight = 20.sp
-    ),
-    labelMedium = TextStyle(
-        fontFamily = CairoFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 13.sp,
-        lineHeight = 18.sp
-    ),
-    labelSmall = TextStyle(
-        fontFamily = CairoFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 12.sp,
-        lineHeight = 16.sp
-    )
+    displayLarge = text(44, 60, FontWeight.SemiBold),
+    displayMedium = text(36, 50, FontWeight.SemiBold),
+    displaySmall = text(30, 44, FontWeight.SemiBold),
+    headlineLarge = text(30, 44, FontWeight.SemiBold),
+    headlineMedium = text(26, 38, FontWeight.SemiBold),
+    headlineSmall = text(22, 34, FontWeight.SemiBold),
+    titleLarge = text(19, 30, FontWeight.SemiBold),
+    titleMedium = text(17, 28, FontWeight.Medium),
+    titleSmall = text(15, 24, FontWeight.SemiBold),
+    bodyLarge = text(16, 26),
+    bodyMedium = text(15, 24),
+    bodySmall = text(13, 20),
+    labelLarge = text(16, 24, FontWeight.SemiBold),
+    labelMedium = text(14, 22, FontWeight.Medium),
+    labelSmall = text(13, 20)
 )

@@ -1,36 +1,20 @@
 package com.example.data.local
 
-import androidx.annotation.StringRes
+import androidx.annotation.RawRes
 import com.example.R
 
-enum class DismissMethod(
-    val titleAr: String,
-    val descriptionAr: String
-) {
-    STARS("ذاكرة النجوم", "احفظ مواقع النجوم الثلاث ثم اضغط عليها بعد اختفائها"),
+/** Stored by name in the database: add entries freely, never rename one. */
+enum class DismissMethod(val titleAr: String, val descriptionAr: String) {
+    WORD("كلمة عشوائية", "اكتب الكلمة الظاهرة على الشاشة"),
+    MATH("مسألة حسابية", "حل مسألة سريعة تنشّط ذهنك"),
+    PATTERN("رسم النمط", "ارسم المسار الظاهر على النقاط التسع"),
+    STARS("ذاكرة النجوم", "احفظ مواقع ثلاث نجوم ثم اخترها بعد اختفائها"),
     PAIRS("الأزواج المخفية", "اقلب البطاقات وطابق الأزواج الثلاثة"),
     DIGITS("رمز رقمي", "أدخل الأرقام الأربعة من اليسار إلى اليمين"),
-    SHAPES("تسلسل الأشكال", "طابق الأشكال الملوّنة من اليسار إلى اليمين"),
-    WORD(
-        titleAr = "كلمة عشوائية",
-        descriptionAr = "اكتب الكلمة الظاهرة على الشاشة لإيقاف الرنين"
-    ),
-    PATTERN(
-        titleAr = "رسم النمط",
-        descriptionAr = "ارسم النمط المطلوب على شبكة النقاط التسع"
-    ),
-    MATH(
-        titleAr = "مسألة حسابية",
-        descriptionAr = "حل مسألة رياضية سريعة لتنشيط ذهنك"
-    ),
-    TAP(
-        titleAr = "نقر متتابع",
-        descriptionAr = "اضغط على الأهداف المضيئة 10 مرات متتالية"
-    ),
-    SLIDE(
-        titleAr = "سحب عادي",
-        descriptionAr = "اسحب زر الإيقاف لإغلاق المنبه"
-    )
+    SHAPES("تسلسل الأشكال", "اضغط الأشكال بترتيبها من اليسار إلى اليمين"),
+    SHAKE("هز الهاتف", "انهض وهز هاتفك ثلاثين مرة"),
+    TAP("ملاحقة الهدف", "المس الهدف كلما غيّر مكانه عشر مرات"),
+    SLIDE("سحب بسيط", "اسحب الزر إلى آخره، وهو الأسهل")
 }
 
 enum class WordDifficulty(val titleAr: String) {
@@ -44,16 +28,26 @@ enum class PatternMode(val titleAr: String) {
     CUSTOM_PATTERN("نمطي المحفوظ")
 }
 
-enum class SoundPreset(val titleAr: String) {
-    DEFAULT_ALARM("نغمة النظام الافتراضية"),
-    GENTLE_DAWN("فجر هادئ"),
-    BRIGHT_CHIME("رنين مشرق"),
-    DEEP_BELL("جرس كلاسيكي")
+/** Stored by name in the database: add entries freely, never rename one. */
+enum class SoundPreset(val titleAr: String, val descriptionAr: String, @param:RawRes val res: Int) {
+    GENTLE_DAWN("فجر هادئ", "نغمات دافئة تتفتح ببطء", R.raw.tone_dawn),
+    BIRDS("عصافير الصباح", "تغريد يقترب شيئاً فشيئاً", R.raw.tone_birds),
+    QANUN("قانون", "تقاسيم على مقام الراست", R.raw.tone_qanun),
+    NEY("ناي", "نفَس ناي طويل وحنون", R.raw.tone_ney),
+    DROPS("قطرات", "قطرات ماء بإيقاع خفيف", R.raw.tone_drops),
+    BRIGHT_CHIME("رنين مشرق", "أجراس زجاجية صافية", R.raw.tone_chime),
+    DEEP_BELL("جرس كلاسيكي", "ضربات جرس نحاسي", R.raw.tone_bell),
+    PULSE("نبض", "إيقاع يتسارع ويوقظ", R.raw.tone_pulse),
+    ALERT("إنذار", "قوي وواضح لمن نومه ثقيل", R.raw.tone_alert),
+    DEFAULT_ALARM("نغمة الهاتف", "النغمة المختارة في إعدادات هاتفك", 0)
 }
 
 object RepeatDays {
-    // Bitmask: bit 0 = Saturday .. bit 6 = Friday (or Calendar.SUNDAY..SATURDAY)
-    // Let's use Calendar.SUNDAY = 1 -> bit 0 ... Calendar.SATURDAY = 7 -> bit 6
+    // Bit = Calendar day - 1, so SUNDAY is bit 0 and SATURDAY is bit 6.
+    const val EVERY_DAY = 0b1111111
+    const val WORK_DAYS = 0b0011111
+    const val WEEKEND = 0b1100000
+
     val dayNamesShortAr = listOf(
         1 to "أحد",
         2 to "إثنين",
@@ -76,11 +70,9 @@ object RepeatDays {
 
     fun formatDaysSummary(bitmask: Int): String {
         if (bitmask == 0) return "مرة واحدة"
-        if (bitmask == 0b1111111) return "يومياً"
-        val weekdaysMask = (1 shl 0) or (1 shl 1) or (1 shl 2) or (1 shl 3) or (1 shl 4)
-        if (bitmask == weekdaysMask) return "أيام العمل (أحد - خميس)"
-        val weekendMask = (1 shl 5) or (1 shl 6)
-        if (bitmask == weekendMask) return "نهاية الأسبوع"
+        if (bitmask == EVERY_DAY) return "يومياً"
+        if (bitmask == WORK_DAYS) return "أيام العمل (أحد - خميس)"
+        if (bitmask == WEEKEND) return "نهاية الأسبوع"
         return dayNamesShortAr
             .filter { (day, _) -> isDaySelected(bitmask, day) }
             .joinToString("، ") { it.second }

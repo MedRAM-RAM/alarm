@@ -60,22 +60,6 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
-      - name: Build debug APK
-        run: ./gradlew --no-daemon --stacktrace assembleDebug
-
-      - name: Verify APK
-        run: |
-          test -s app/build/outputs/apk/debug/app-debug.apk
-          ls -lh app/build/outputs/apk/debug/app-debug.apk
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: alarm-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 30
-
       - name: Read app version
         id: app-version
         run: |
@@ -88,6 +72,24 @@ jobs:
             echo "prerelease=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Build APK
+        run: ./gradlew --no-daemon --stacktrace assembleOta
+
+      - name: Name APK after its version
+        run: |
+          mv app/build/outputs/apk/ota/app-ota.apk "$APK"
+          ls -lh "$APK"
+        env:
+          APK: fajr-alarm-${{ steps.app-version.outputs.version }}.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fajr-alarm-apk
+          path: fajr-alarm-${{ steps.app-version.outputs.version }}.apk
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -97,4 +99,4 @@ jobs:
           prerelease: ${{ steps.app-version.outputs.prerelease }}
           generate_release_notes: true
           fail_on_unmatched_files: true
-          files: app/build/outputs/apk/debug/app-debug.apk
+          files: fajr-alarm-${{ steps.app-version.outputs.version }}.apk

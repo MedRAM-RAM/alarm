@@ -15,76 +15,56 @@ class AlarmScheduler(private val context: Context) {
 
     private val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
-    fun scheduleAlarm(alarm: AlarmEntity) {
-        if (!alarm.isEnabled) {
-            cancelAlarm(alarm.id)
-            return
-        }
-        val triggerMillis = computeNextTriggerMillis(alarm)
-        scheduleExactAt(alarm.id, triggerMillis)
-    }
+    fun schedule(alarmId: Long, triggerMillis: Long) =
+        set(alarmId, triggerMillis, AlarmReceiver.ACTION_TRIGGER_ALARM)
 
-    fun scheduleSnooze(alarmId: Long, snoozeMinutes: Int) {
-        val triggerMillis = computeSnoozeTargetMillis(snoozeMinutes = snoozeMinutes)
-        scheduleExactAt(alarmId, triggerMillis, isSnooze = true)
-    }
+    /** A snooze has its own PendingIntent, so it never replaces the alarm's next regular ring. */
+    fun scheduleSnooze(alarmId: Long, triggerMillis: Long) =
+        set(alarmId, triggerMillis, AlarmReceiver.ACTION_TRIGGER_SNOOZE)
 
-    private fun scheduleExactAt(alarmId: Long, triggerMillis: Long, isSnooze: Boolean = false) {
-        val intent = Intent(context, AlarmReceiver::class.java).apply {
-            action = AlarmReceiver.ACTION_TRIGGER_ALARM
-            putExtra(AlarmReceiver.EXTRA_ALARM_ID, alarmId)
-            putExtra(AlarmReceiver.EXTRA_IS_SNOOZE, isSnooze)
-        }
-        val pendingIntent = PendingIntent.getBroadcast(
-            context,
-            alarmId.toInt(),
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+    fun cancel(alarmId: Long) = cancel(alarmId, AlarmReceiver.ACTION_TRIGGER_ALARM)
 
-        val showAppIntent = Intent(context, MainActivity::class.java)
-        val showPendingIntent = PendingIntent.getActivity(
-            context,
-            alarmId.toInt() + 100_000,
-            showAppIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+    fun cancelSnooze(alarmId: Long) = cancel(alarmId, AlarmReceiver.ACTION_TRIGGER_SNOOZE)
 
-        val canExact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            alarmManager.canScheduleExactAlarms()
-        } else {
-            true
-        }
-
-        if (canExact) {
-            val clockInfo = AlarmManager.AlarmClockInfo(triggerMillis, showPendingIntent)
-            alarmManager.setAlarmClock(clockInfo, pendingIntent)
-        } else {
-            alarmManager.setAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                triggerMillis,
-                pendingIntent
+    private fun set(alarmId: Long, triggerMillis: Long, action: String) {
+        val pendingIntent = checkNotNull(triggerIntent(alarmId, action, PendingIntent.FLAG_UPDATE_CURRENT))
+        if (canScheduleExact(context)) {
+            val showApp = PendingIntent.getActivity(
+                context,
+                0,
+                Intent(context, MainActivity::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
+            alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(triggerMillis, showApp), pendingIntent)
+        } else {
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, pendingIntent)
         }
     }
 
-    fun cancelAlarm(alarmId: Long) {
-        val intent = Intent(context, AlarmReceiver::class.java).apply {
-            action = AlarmReceiver.ACTION_TRIGGER_ALARM
-        }
-        val pendingIntent = PendingIntent.getBroadcast(
-            context,
-            alarmId.toInt(),
-            intent,
-            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
-        )
-        if (pendingIntent != null) {
-            alarmManager.cancel(pendingIntent)
-            pendingIntent.cancel()
+    private fun cancel(alarmId: Long, action: String) {
+        triggerIntent(alarmId, action, PendingIntent.FLAG_NO_CREATE)?.let {
+            alarmManager.cancel(it)
+            it.cancel()
         }
     }
+
+    private fun triggerIntent(alarmId: Long, action: String, flag: Int): PendingIntent? =
+        PendingIntent.getBroadcast(
+            context,
+            alarmId.toInt(),
+            Intent(context, AlarmReceiver::class.java)
+                .setAction(action)
+                // Not to wait behind the background broadcasts of a phone that has just woken up.
+                .addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+                .putExtra(AlarmReceiver.EXTRA_ALARM_ID, alarmId),
+            flag or PendingIntent.FLAG_IMMUTABLE
+        )
 
     companion object {
+        fun canScheduleExact(context: Context): Boolean =
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+
         fun computeNextTriggerMillis(
             alarm: AlarmEntity,
             nowMillis: Long = System.currentTimeMillis()
@@ -122,6 +102,17 @@ class AlarmScheduler(private val context: Context) {
             return candidate.timeInMillis
         }
 
+        /** The soonest ring among [alarms] and its time, pending snoozes included. */
+        fun nextRing(
+            alarms: List<AlarmEntity>,
+            nowMillis: Long = System.currentTimeMillis()
+        ): Pair<AlarmEntity, Long>? = alarms.mapNotNull { alarm ->
+            listOfNotNull(
+                alarm.snoozedUntilMillis.takeIf { it > nowMillis },
+                if (alarm.isEnabled) computeNextTriggerMillis(alarm, nowMillis) else null
+            ).minOrNull()?.let { alarm to it }
+        }.minByOrNull { it.second }
+
         fun computeSnoozeTargetMillis(
             nowMillis: Long = System.currentTimeMillis(),
             snoozeMinutes: Int
@@ -143,53 +134,38 @@ class AlarmScheduler(private val context: Context) {
         }
 
         fun formatTime12Hour(hour24: Int, minute: Int): Pair<String, String> {
-            val isPm = hour24 >= 12
-            val hour12 = when {
-                hour24 == 0 -> 12
-                hour24 > 12 -> hour24 - 12
-                else -> hour24
-            }
-            val timePart = String.format(Locale.US, "%02d:%02d", hour12, minute)
-            val periodPart = if (isPm) "م" else "ص"
-            return timePart to periodPart
+            val hour12 = if (hour24 % 12 == 0) 12 else hour24 % 12
+            return String.format(Locale.US, "%d:%02d", hour12, minute) to if (hour24 >= 12) "م" else "ص"
+        }
+
+        fun formatTime12Hour(millis: Long): Pair<String, String> {
+            val time = Calendar.getInstance().apply { timeInMillis = millis }
+            return formatTime12Hour(time.get(Calendar.HOUR_OF_DAY), time.get(Calendar.MINUTE))
         }
 
         fun formatRemainingTimeAr(triggerMillis: Long, nowMillis: Long = System.currentTimeMillis()): String {
-            val diff = (triggerMillis - nowMillis).coerceAtLeast(0L)
-            val totalMinutes = (diff / 60_000L).toInt()
-            val days = totalMinutes / (24 * 60)
-            val hours = (totalMinutes % (24 * 60)) / 60
-            val minutes = totalMinutes % 60
+            val totalMinutes = ((triggerMillis - nowMillis).coerceAtLeast(0L) / 60_000L).toInt()
+            return "بعد " + if (totalMinutes == 0) "أقل من دقيقة" else formatDurationAr(totalMinutes)
+        }
 
-            return buildString {
-                append("بعد ")
-                if (days > 0) {
-                    append(if (days == 1) "يوم واحد" else "$days أيام")
-                    if (hours > 0) append(" و ")
-                }
-                if (hours > 0) {
-                    append(
-                        when (hours) {
-                            1 -> "ساعة"
-                            2 -> "ساعتين"
-                            in 3..10 -> "$hours ساعات"
-                            else -> "$hours ساعة"
-                        }
-                    )
-                    if (minutes > 0) append(" و ")
-                }
-                if (minutes > 0 || (days == 0 && hours == 0)) {
-                    append(
-                        when (minutes) {
-                            0 -> "أقل من دقيقة"
-                            1 -> "دقيقة"
-                            2 -> "دقيقتين"
-                            in 3..10 -> "$minutes دقائق"
-                            else -> "$minutes دقيقة"
-                        }
-                    )
-                }
-            }
+        fun formatDurationAr(totalMinutes: Int): String {
+            val days = totalMinutes / (24 * 60)
+            val hours = totalMinutes / 60 % 24
+            val minutes = totalMinutes % 60
+            // The Arabic "and" is written attached to the word after it.
+            return listOfNotNull(
+                if (days > 0) countedAr(days, "يوم", "يومين", "أيام", "يوماً") else null,
+                if (hours > 0) countedAr(hours, "ساعة", "ساعتين", "ساعات") else null,
+                if (minutes > 0 || totalMinutes == 0) countedAr(minutes, "دقيقة", "دقيقتين", "دقائق") else null
+            ).joinToString(" و")
         }
     }
+}
+
+/** Arabic counted noun: دقيقة، دقيقتين، 3 دقائق، 11 دقيقة. The space never breaks, so a number keeps its noun. */
+fun countedAr(n: Int, one: String, two: String, few: String, many: String = one): String = when {
+    n == 1 -> one
+    n == 2 -> two
+    n % 100 in 3..10 -> "$n\u00A0$few"
+    else -> "$n\u00A0$many"
 }
