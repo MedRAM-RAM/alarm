@@ -50,8 +50,9 @@ class PhoneStarter(private val context: Context) {
     private fun send(action: String, millis: Long) = context.sendBroadcast(
         Intent("org.codeaurora.poweroffalarm.action.$action")
             .setPackage("com.qualcomm.qti.poweroffalarm")
-            // In the background queue it could still be waiting when the phone goes off.
-            .addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+            // In the background queue it could still be waiting when the phone goes off, and some phones keep a
+            // service that nothing has started yet "stopped", deaf to broadcasts that do not ask for it.
+            .addFlags(Intent.FLAG_RECEIVER_FOREGROUND or Intent.FLAG_INCLUDE_STOPPED_PACKAGES)
             .putExtra("time", millis)
     )
 
