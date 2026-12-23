@@ -21,8 +21,16 @@ data class AlarmEntity(
     val vibrate: Boolean = true,
     val gradualVolume: Boolean = true,
     val soundPreset: String = SoundPreset.DEFAULT_ALARM.name,
-    val createdAt: Long = System.currentTimeMillis()
-) {
+    /** Set when it is first stored, so that two untouched drafts are equal. */
+    val createdAt: Long = 0L,
+    /** When the pending snooze rings, 0 when not snoozed. */
+    val snoozedUntilMillis: Long = 0L,
+    val snoozeCount: Int = 0,
+    /** The time last handed to AlarmManager: tells a missed one-shot from a future one after a reboot. */
+    val nextTriggerMillis: Long = 0L,
+    /** Quick naps are removed once finished instead of piling up as disabled alarms. */
+    val deleteAfterUse: Boolean = false
+) : java.io.Serializable { // An unsaved draft in the editor survives rotation.
     fun getDismissMethodEnum(): DismissMethod =
         runCatching { DismissMethod.valueOf(dismissMethod) }.getOrDefault(DismissMethod.WORD)
 

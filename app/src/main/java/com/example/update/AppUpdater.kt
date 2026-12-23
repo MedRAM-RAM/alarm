@@ -3,6 +3,7 @@ package com.example.update
 import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -10,44 +11,40 @@ import android.os.Build
 import android.os.Environment
 import android.provider.Settings
 import androidx.core.content.FileProvider
+import androidx.core.content.edit
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.transformLatest
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.TimeUnit
 
-enum class UpdateCheckStatus(val raw: String) {
-    IDLE("idle"),
-    CHECKING("checking"),
-    UP_TO_DATE("up_to_date"),
-    UPDATE_AVAILABLE("update_available"),
-    ERROR("error");
-
-    companion object {
-        fun fromRaw(raw: String?): UpdateCheckStatus =
-            entries.firstOrNull { it.raw == raw } ?: IDLE
-    }
-}
-
 data class UpdateUiState(
-    val status: UpdateCheckStatus = UpdateCheckStatus.IDLE,
+    val isChecking: Boolean = false,
+    /** Null when this is the newest version, or nothing was checked yet. */
     val availableVersion: String? = null,
+    /** 0..100 while the update comes in, null otherwise. */
     val downloadPercent: Int? = null,
-    val downloadStatusLabel: String? = null,
-    val isDownloading: Boolean = false,
-    val isDownloadComplete: Boolean = false,
-    val isDownloadFailed: Boolean = false,
-    val canInstallPackages: Boolean = true,
-    val lastCheckedMillis: Long? = null,
-    val errorMessage: String? = null
+    val isWaitingForWifi: Boolean = false,
+    val isReadyToInstall: Boolean = false,
+    val error: String? = null,
+    val lastCheckedMillis: Long? = null
 )
 
 data class ParsedRelease(
@@ -56,267 +53,205 @@ data class ParsedRelease(
     val isPrerelease: Boolean
 )
 
+/** Finds, downloads and installs new versions from the project's GitHub releases. */
 object AppUpdater {
-    const val PREFS = "app_update_state"
-    const val KEY_DOWNLOAD_ID = "download_id"
-    const val KEY_DOWNLOAD_FILE_PATH = "download_file_path"
-    const val KEY_DIRECT_PERCENT = "direct_download_percent"
-    const val KEY_DIRECT_STATUS = "direct_download_status"
-    const val KEY_AVAILABLE_VERSION = "available_version"
-    const val KEY_AVAILABLE_URL = "available_url"
-    const val KEY_CHECK_STATUS = "check_status"
-    const val KEY_LAST_CHECK_MILLIS = "last_check_millis"
-    const val KEY_CHECK_ERROR = "check_error"
+    private const val PREFS = "app_update_state"
+    private const val KEY_VERSION = "available_version"
+    private const val KEY_DOWNLOAD_ID = "download_id"
+    private const val KEY_READY_VERSION = "ready_version"
+    private const val KEY_ERROR = "check_error"
+    private const val KEY_LAST_CHECK = "last_check_millis"
 
-    private const val PERIODIC_WORK_NAME = "alarm-update-check-periodic"
-    private const val IMMEDIATE_WORK_NAME = "alarm-update-check-now"
+    private const val PERIODIC_WORK = "alarm-update-check-periodic"
+    private const val MANUAL_WORK = "alarm-update-check-now"
+    private const val APK_TYPE = "application/vnd.android.package-archive"
 
+    private fun state(context: Context): SharedPreferences =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** Safe to call on every start: a schedule that already runs keeps its rhythm. */
     fun schedule(context: Context) {
-        val manager = WorkManager.getInstance(context)
-        val constraints = Constraints.Builder()
-            .setRequiredNetworkType(NetworkType.CONNECTED)
-            .build()
-        val periodic = PeriodicWorkRequestBuilder<UpdateCheckWorker>(15, TimeUnit.MINUTES)
-            .setConstraints(constraints)
-            .build()
-        manager.enqueueUniquePeriodicWork(
-            PERIODIC_WORK_NAME,
-            ExistingPeriodicWorkPolicy.KEEP,
-            periodic
-        )
-        val immediate = OneTimeWorkRequestBuilder<UpdateCheckWorker>()
-            .setConstraints(constraints)
-            .setInputData(workDataOf(UpdateCheckWorker.KEY_IS_MANUAL to false))
-            .build()
-        manager.enqueueUniqueWork(
-            IMMEDIATE_WORK_NAME,
-            ExistingWorkPolicy.KEEP,
-            immediate
-        )
-    }
-
-    fun checkNow(context: Context, forceRedownload: Boolean = false) {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (!hasActiveNetwork(context)) {
-            prefs.edit()
-                .putString(KEY_CHECK_STATUS, UpdateCheckStatus.ERROR.raw)
-                .putString(KEY_CHECK_ERROR, "لا يوجد اتصال بالإنترنت حالياً")
-                .putLong(KEY_LAST_CHECK_MILLIS, System.currentTimeMillis())
-                .apply()
-            return
-        }
-
-        prefs.edit()
-            .putString(KEY_CHECK_STATUS, UpdateCheckStatus.CHECKING.raw)
-            .remove(KEY_CHECK_ERROR)
-            .apply()
-
-        val immediate = OneTimeWorkRequestBuilder<UpdateCheckWorker>()
-            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-            .setInputData(
-                workDataOf(
-                    UpdateCheckWorker.KEY_IS_MANUAL to true,
-                    UpdateCheckWorker.KEY_FORCE_REDOWNLOAD to forceRedownload
-                )
-            )
-            .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(
-            IMMEDIATE_WORK_NAME,
-            ExistingWorkPolicy.REPLACE,
-            immediate
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            PERIODIC_WORK,
+            ExistingPeriodicWorkPolicy.UPDATE,
+            PeriodicWorkRequestBuilder<UpdateCheckWorker>(12, TimeUnit.HOURS)
+                .setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED))
+                .build()
         )
     }
 
     fun cancel(context: Context) {
-        WorkManager.getInstance(context).cancelUniqueWork(IMMEDIATE_WORK_NAME)
-        WorkManager.getInstance(context).cancelUniqueWork(PERIODIC_WORK_NAME)
+        WorkManager.getInstance(context).cancelUniqueWork(PERIODIC_WORK)
     }
 
-    fun canInstallPackages(context: Context): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            context.packageManager.canRequestPackageInstalls()
-        } else {
-            true
-        }
-    }
-
-    fun openInstallPermissionSettings(context: Context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
-                data = Uri.parse("package:${context.packageName}")
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-        }
-    }
-
-    fun availableVersion(context: Context): String? =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_AVAILABLE_VERSION, null)
-
-    fun getInstallUri(context: Context, downloadId: Long = -1L): Uri? {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val filePath = prefs.getString(KEY_DOWNLOAD_FILE_PATH, null)
-        if (!filePath.isNullOrBlank()) {
-            val file = File(filePath)
-            if (file.exists() && file.length() > 0L) {
-                runCatching {
-                    return FileProvider.getUriForFile(
-                        context,
-                        "${context.packageName}.fileprovider",
-                        file
-                    )
-                }
-            }
-        }
-        val effectiveId = if (downloadId >= 0L) downloadId else prefs.getLong(KEY_DOWNLOAD_ID, -1L)
-        if (effectiveId >= 0L) {
-            val dm = context.getSystemService(DownloadManager::class.java)
-            return runCatching { dm?.getUriForDownloadedFile(effectiveId) }.getOrNull()
-        }
-        return null
-    }
-
-    fun installDownloadedUpdate(context: Context): Boolean {
-        if (!canInstallPackages(context)) {
-            openInstallPermissionSettings(context)
-            return false
-        }
-        val uri = getInstallUri(context) ?: return false
-        val installIntent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "application/vnd.android.package-archive")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        return runCatching {
-            context.startActivity(installIntent)
-            true
-        }.getOrDefault(false)
-    }
-
-    fun getUiState(context: Context): UpdateUiState {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val status = UpdateCheckStatus.fromRaw(prefs.getString(KEY_CHECK_STATUS, null))
-        val availableVer = prefs.getString(KEY_AVAILABLE_VERSION, null)
-        val lastChecked = prefs.getLong(KEY_LAST_CHECK_MILLIS, 0L).takeIf { it > 0L }
-        val error = prefs.getString(KEY_CHECK_ERROR, null)
-        val canInstall = canInstallPackages(context)
-
-        val filePath = prefs.getString(KEY_DOWNLOAD_FILE_PATH, null)
-        val localFileReady = !filePath.isNullOrBlank() && File(filePath).let { it.exists() && it.length() > 0L }
-        val directStatus = prefs.getString(KEY_DIRECT_STATUS, null)
-        val directPercent = prefs.getInt(KEY_DIRECT_PERCENT, -1)
-
-        val id = prefs.getLong(KEY_DOWNLOAD_ID, -1L)
-        if (id >= 0L) {
-            val dm = context.getSystemService(DownloadManager::class.java)
-            val queryCursor = runCatching { dm?.query(DownloadManager.Query().setFilterById(id)) }.getOrNull()
-            if (queryCursor != null) {
-                queryCursor.use {
-                    if (it.moveToFirst()) {
-                        val dmStatus = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
-                        val downloaded = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
-                        val total = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
-                        val percent = if (total > 0L) ((downloaded * 100L) / total).toInt().coerceIn(0, 100) else 0
-                        val isComplete = dmStatus == DownloadManager.STATUS_SUCCESSFUL && (localFileReady || getInstallUri(context, id) != null)
-                        val isDownloading = dmStatus in setOf(
-                            DownloadManager.STATUS_PENDING,
-                            DownloadManager.STATUS_RUNNING,
-                            DownloadManager.STATUS_PAUSED
-                        )
-                        val isFailed = dmStatus == DownloadManager.STATUS_FAILED ||
-                            (dmStatus == DownloadManager.STATUS_SUCCESSFUL && !isComplete)
-                        val label = when {
-                            dmStatus == DownloadManager.STATUS_PENDING -> "بانتظار بدء التنزيل…"
-                            dmStatus == DownloadManager.STATUS_RUNNING -> "جارٍ تنزيل التحديث ($percent%)…"
-                            dmStatus == DownloadManager.STATUS_PAUSED -> "التنزيل متوقف مؤقتاً"
-                            isComplete -> "التحديث جاهز للتثبيت"
-                            else -> "تعذر إكمال التنزيل — يمكنك إعادة المحاولة"
-                        }
-                        return UpdateUiState(
-                            status = status,
-                            availableVersion = availableVer,
-                            downloadPercent = if (isComplete) 100 else percent,
-                            downloadStatusLabel = label,
-                            isDownloading = isDownloading,
-                            isDownloadComplete = isComplete,
-                            isDownloadFailed = isFailed,
-                            canInstallPackages = canInstall,
-                            lastCheckedMillis = lastChecked,
-                            errorMessage = error
-                        )
-                    }
-                }
-            }
-        }
-
-        if (directStatus == "downloading" && directPercent >= 0) {
-            return UpdateUiState(
-                status = status,
-                availableVersion = availableVer,
-                downloadPercent = directPercent.coerceIn(0, 100),
-                downloadStatusLabel = "جارٍ تنزيل التحديث ($directPercent%)…",
-                isDownloading = true,
-                isDownloadComplete = false,
-                isDownloadFailed = false,
-                canInstallPackages = canInstall,
-                lastCheckedMillis = lastChecked,
-                errorMessage = error
-            )
-        }
-
-        if (availableVer != null && localFileReady) {
-            return UpdateUiState(
-                status = status,
-                availableVersion = availableVer,
-                downloadPercent = 100,
-                downloadStatusLabel = "التحديث جاهز للتثبيت",
-                isDownloading = false,
-                isDownloadComplete = true,
-                isDownloadFailed = false,
-                canInstallPackages = canInstall,
-                lastCheckedMillis = lastChecked,
-                errorMessage = error
-            )
-        }
-
-        return UpdateUiState(
-            status = status,
-            availableVersion = availableVer,
-            downloadPercent = null,
-            downloadStatusLabel = null,
-            isDownloading = false,
-            isDownloadComplete = false,
-            isDownloadFailed = directStatus == "failed",
-            canInstallPackages = canInstall,
-            lastCheckedMillis = lastChecked,
-            errorMessage = error
+    fun checkNow(context: Context) {
+        if (!hasActiveNetwork(context)) return fail(context, "لا يوجد اتصال بالإنترنت")
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            MANUAL_WORK,
+            ExistingWorkPolicy.KEEP,
+            OneTimeWorkRequestBuilder<UpdateCheckWorker>()
+                .setInputData(workDataOf(UpdateCheckWorker.KEY_IS_MANUAL to true))
+                .build()
         )
     }
 
-    fun cleanupOldApks(context: Context, keepFileName: String? = null) {
-        val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: return
-        dir.listFiles()?.forEach { file ->
-            if (file.name.startsWith("fajr-alarm-update-") && file.name.endsWith(".apk")) {
-                if (keepFileName == null || file.name != keepFileName) {
-                    runCatching { file.delete() }
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun uiState(context: Context): Flow<UpdateUiState> {
+        val changes = callbackFlow {
+            val prefs = state(context)
+            val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> trySend(Unit) }
+            prefs.registerOnSharedPreferenceChangeListener(listener)
+            trySend(Unit)
+            awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+        }
+        val checking = WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(MANUAL_WORK)
+        return combine(changes, checking) { _, works -> works.any { !it.state.isFinished } }
+            .transformLatest { isChecking ->
+                while (true) {
+                    val current = read(context).copy(isChecking = isChecking)
+                    emit(current)
+                    // DownloadManager tells its progress only when asked.
+                    if (current.downloadPercent == null) break
+                    delay(1_000)
                 }
             }
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.IO)
+    }
+
+    private fun read(context: Context): UpdateUiState {
+        val prefs = state(context)
+        val version = prefs.getString(KEY_VERSION, null)
+        val download = if (version == null) null else download(context)
+        val ready = version != null && file(context, version).length() > 0L &&
+            (prefs.getString(KEY_READY_VERSION, null) == version || download?.status == DownloadManager.STATUS_SUCCESSFUL)
+        return UpdateUiState(
+            availableVersion = version,
+            downloadPercent = download?.percent?.takeIf { !ready && download.isActive },
+            isWaitingForWifi = !ready && download?.isWaitingForWifi == true,
+            isReadyToInstall = ready,
+            error = prefs.getString(KEY_ERROR, null),
+            lastCheckedMillis = prefs.getLong(KEY_LAST_CHECK, 0L).takeIf { it > 0L }
+        )
+    }
+
+    private class Download(val status: Int, val reason: Int, val percent: Int) {
+        val isWaitingForWifi get() =
+            status == DownloadManager.STATUS_PAUSED && reason == DownloadManager.PAUSED_QUEUED_FOR_WIFI
+        val isActive get() = !isWaitingForWifi &&
+            status in setOf(DownloadManager.STATUS_PENDING, DownloadManager.STATUS_RUNNING, DownloadManager.STATUS_PAUSED)
+    }
+
+    private fun download(context: Context): Download? {
+        val id = state(context).getLong(KEY_DOWNLOAD_ID, -1L)
+        if (id < 0L) return null
+        return runCatching {
+            context.getSystemService(DownloadManager::class.java).query(DownloadManager.Query().setFilterById(id)).use {
+                if (!it.moveToFirst()) return null
+                fun long(column: String) = it.getLong(it.getColumnIndexOrThrow(column))
+                val total = long(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+                val done = long(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+                Download(
+                    long(DownloadManager.COLUMN_STATUS).toInt(),
+                    long(DownloadManager.COLUMN_REASON).toInt(),
+                    if (total > 0L) (done * 100 / total).toInt().coerceIn(0, 100) else 0
+                )
+            }
+        }.getOrNull()
+    }
+
+    private fun file(context: Context, version: String) =
+        File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "fajr-alarm-update-$version.apk")
+
+    internal fun fail(context: Context, message: String) = state(context).edit {
+        putString(KEY_ERROR, message)
+        putLong(KEY_LAST_CHECK, System.currentTimeMillis())
+    }
+
+    internal fun onChecked(context: Context) = state(context).edit {
+        remove(KEY_ERROR)
+        putLong(KEY_LAST_CHECK, System.currentTimeMillis())
+    }
+
+    /** Gets [release] onto the phone; [overMetered] is true only when the user asked for it just now. */
+    internal fun fetch(context: Context, release: ParsedRelease, overMetered: Boolean, fallback: (File) -> Unit) {
+        val known = state(context).getString(KEY_VERSION, null) == release.version
+        val before = if (known) read(context) else null
+        if (before?.isReadyToInstall == true) return UpdateDownloadReceiver.showReady(context, release.version)
+        if (before?.downloadPercent != null || (before?.isWaitingForWifi == true && !overMetered)) return
+
+        forgetUpdate(context)
+        val target = file(context, release.version)
+        val id = runCatching {
+            context.getSystemService(DownloadManager::class.java).enqueue(
+                DownloadManager.Request(Uri.parse(release.apkUrl))
+                    .setTitle("تحديث منبه فجر ${release.version}")
+                    .setMimeType(APK_TYPE)
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
+                    .setAllowedOverMetered(overMetered)
+                    .setAllowedOverRoaming(false)
+                    .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, target.name)
+            )
+        }.getOrDefault(-1L)
+        state(context).edit {
+            putString(KEY_VERSION, release.version)
+            putLong(KEY_DOWNLOAD_ID, id)
+        }
+        // DownloadManager can be switched off by the user or the maker.
+        if (id < 0L && overMetered) {
+            fallback(target)
+            onReady(context)
         }
     }
 
-    fun clearStateAfterInstall(context: Context) {
-        cleanupOldApks(context, keepFileName = null)
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .remove(KEY_AVAILABLE_VERSION)
-            .remove(KEY_AVAILABLE_URL)
-            .remove(KEY_DOWNLOAD_ID)
-            .remove(KEY_DOWNLOAD_FILE_PATH)
-            .remove(KEY_DIRECT_PERCENT)
-            .remove(KEY_DIRECT_STATUS)
-            .remove(KEY_CHECK_ERROR)
-            .putString(KEY_CHECK_STATUS, UpdateCheckStatus.UP_TO_DATE.raw)
-            .apply()
+    internal fun onDownloadFinished(context: Context, id: Long) {
+        if (id != state(context).getLong(KEY_DOWNLOAD_ID, -1L)) return
+        if (download(context)?.status == DownloadManager.STATUS_SUCCESSFUL) {
+            onReady(context)
+        } else {
+            fail(context, "لم يكتمل تنزيل التحديث")
+        }
+    }
+
+    private fun onReady(context: Context) {
+        val version = state(context).getString(KEY_VERSION, null) ?: return
+        state(context).edit { putString(KEY_READY_VERSION, version) }
+        UpdateDownloadReceiver.showReady(context, version)
+    }
+
+    /** Clears the pending update and its files: it was installed, replaced or withdrawn. */
+    internal fun forgetUpdate(context: Context) {
+        val id = state(context).getLong(KEY_DOWNLOAD_ID, -1L)
+        if (id >= 0L) runCatching { context.getSystemService(DownloadManager::class.java).remove(id) }
+        context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+            ?.listFiles { file -> file.name.startsWith("fajr-alarm-update-") }
+            ?.forEach { it.delete() }
+        state(context).edit {
+            remove(KEY_VERSION)
+            remove(KEY_DOWNLOAD_ID)
+            remove(KEY_READY_VERSION)
+        }
+    }
+
+    fun canInstallPackages(context: Context): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
+
+    /** Opens the system installer, or first the page where the user allows this app to use it. */
+    fun install(context: Context) {
+        val intent = if (canInstallPackages(context)) {
+            installIntent(context) ?: return
+        } else {
+            Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+        }
+        runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+
+    internal fun installIntent(context: Context): Intent? {
+        val version = state(context).getString(KEY_VERSION, null) ?: return null
+        val apk = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file(context, version))
+        return Intent(Intent.ACTION_VIEW)
+            .setDataAndType(apk, APK_TYPE)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
     fun selectBestRelease(
@@ -404,9 +339,8 @@ object AppUpdater {
     }
 
     private fun hasActiveNetwork(context: Context): Boolean {
-        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return true
-        val network = cm.activeNetwork ?: return false
-        val caps = cm.getNetworkCapabilities(network) ?: return false
-        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        val manager = context.getSystemService(ConnectivityManager::class.java) ?: return true
+        return manager.getNetworkCapabilities(manager.activeNetwork)
+            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
     }
 }

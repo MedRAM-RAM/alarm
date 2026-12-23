@@ -446,4 +446,28 @@ class ExampleUnitTest {
         assertEquals(3, stats.zeroSnoozeCount)
     }
 
+    @Test
+    fun durationsUseArabicCountedNouns() {
+        assertEquals("ساعتين و18\u00A0دقيقة", AlarmScheduler.formatDurationAr(138))
+        assertEquals("يوم و3\u00A0ساعات", AlarmScheduler.formatDurationAr(27 * 60))
+        assertEquals("11\u00A0يوماً ودقيقة", AlarmScheduler.formatDurationAr(11 * 24 * 60 + 1))
+    }
+
+    @Test
+    fun wordChallenge_forgivesSpellingThatSoundsTheSame() {
+        assertTrue(AlarmChallengeGenerator.isSameWord("إشراقة", "اشراقه "))
+        assertTrue(AlarmChallengeGenerator.isSameWord("RISE AND SHINE", "rise  and shine"))
+        assertFalse(AlarmChallengeGenerator.isSameWord("نشاط", "نشط"))
+        assertEquals(2, AlarmChallengeGenerator.matchedPrefix("نشاط", "نشط"))
+    }
+
+    @Test
+    fun nextRing_countsAPendingSnoozeOfASpentAlarm() {
+        val now = 1_800_000_000_000L
+        val snoozed = AlarmEntity(id = 1, hour = 5, minute = 0, isEnabled = false, snoozedUntilMillis = now + 60_000L)
+        val later = AlarmEntity(id = 2, hour = 5, minute = 0, repeatDaysBitmask = 0b1111111)
+        assertEquals(snoozed to now + 60_000L, AlarmScheduler.nextRing(listOf(later, snoozed), now))
+        assertEquals(null, AlarmScheduler.nextRing(listOf(snoozed.copy(snoozedUntilMillis = 0L)), now))
+    }
+
 }

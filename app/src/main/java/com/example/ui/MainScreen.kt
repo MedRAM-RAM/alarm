@@ -1,445 +1,328 @@
 package com.example.ui
 
 import android.Manifest
-import android.app.AlarmManager
-import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
+import android.app.Activity
 import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Alarm
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.Bedtime
-import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.outlined.Alarm
-import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.Bedtime
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.NavigationRailItemDefaults
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavDestination.Companion.hierarchy
-import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
-import com.example.R
+import com.example.alarm.AlarmRingingService
+import com.example.alarm.AlarmScheduler
+import com.example.alarm.RingingProblem
+import com.example.alarm.fix
+import com.example.alarm.ringingProblems
 import com.example.data.local.AlarmEntity
-import com.example.ui.components.AlarmEditorSheet
-import com.example.ui.screens.AlarmsScreen
+import com.example.data.local.SoundPreset
+import com.example.data.local.UserPrefsState
+import com.example.ui.components.Group
+import com.example.ui.components.Reveal
+import com.example.ui.components.Spot
+import com.example.ui.components.rememberNow
+import com.example.ui.components.rememberReveal
+import com.example.ui.components.spot
+import com.example.ui.components.tap
+import com.example.ui.icons.Icons
+import com.example.ui.screens.AlarmActions
+import com.example.ui.screens.AlarmsPage
+import com.example.ui.screens.EditorScreen
 import com.example.ui.screens.NightstandScreen
-import com.example.ui.screens.SleepCalculatorScreen
-import com.example.ui.screens.StatsAndSettingsScreen
+import com.example.ui.screens.ProblemLine
+import com.example.ui.screens.SettingsPage
+import com.example.ui.screens.SleepPage
+import com.example.ui.screens.StatsPage
+import com.example.ui.theme.Settle
+import com.example.ui.theme.isDark
 import kotlinx.coroutines.launch
 
-const val ROUTE_ALARMS = "alarms"
-const val ROUTE_SLEEP_CALC = "sleep_calculator"
-const val ROUTE_STATS = "stats_settings"
+enum class Tab(val title: String, val icon: ImageVector) {
+    ALARMS("المنبهات", Icons.Alarm),
+    SLEEP("النوم", Icons.Moon),
+    STATS("الإحصائيات", Icons.Chart),
+    SETTINGS("الإعدادات", Icons.Settings)
+}
 
-private data class NavTab(
-    val route: String,
-    val labelRes: Int,
-    val selectedIcon: ImageVector,
-    val unselectedIcon: ImageVector
+/** What a shortcut or a widget asked the app to open. */
+enum class AppRequest { NEW_ALARM, SLEEP, NIGHTSTAND }
+
+/** A full page above the tabs. */
+private sealed interface Overlay {
+    /** 0 is a new alarm. */
+    data class Editor(val alarmId: Long) : Overlay
+    data object Nightstand : Overlay
+}
+
+private val OverlaySaver = Saver<Overlay, Any>(
+    save = { if (it is Overlay.Editor) it.alarmId else -1L },
+    restore = { if (it == -1L) Overlay.Nightstand else Overlay.Editor(it as Long) }
 )
 
+private fun newAlarm() = AlarmEntity(hour = 6, minute = 30, soundPreset = SoundPreset.GENTLE_DAWN.name)
+
 @Composable
-fun MainScreen(viewModel: AlarmViewModel) {
+fun MainScreen(
+    viewModel: AlarmViewModel,
+    prefs: UserPrefsState,
+    request: AppRequest? = null,
+    onRequestHandled: () -> Unit = {}
+) {
     val context = LocalContext.current
-    val navController = rememberNavController()
-    val snackbarHostState = remember { SnackbarHostState() }
-    val coroutineScope = rememberCoroutineScope()
-
+    val scope = rememberCoroutineScope()
     val alarms by viewModel.alarms.collectAsStateWithLifecycle()
-    val nextAlarm by viewModel.nextAlarmInfo.collectAsStateWithLifecycle()
-    val userPrefs by viewModel.userPrefs.collectAsStateWithLifecycle()
-    val wakeHistory by viewModel.wakeHistory.collectAsStateWithLifecycle()
-    val wakeStats by viewModel.wakeStats.collectAsStateWithLifecycle()
+    val now by rememberNow()
+    var tab by rememberSaveable { mutableStateOf(Tab.ALARMS) }
+    val overlay = rememberReveal(OverlaySaver)
+    val snackbar = remember { SnackbarHostState() }
+    var problems by remember { mutableStateOf(emptyList<RingingProblem>()) }
 
-    var showEditorSheet by remember { mutableStateOf(false) }
-    var editingAlarm by remember { mutableStateOf<AlarmEntity?>(null) }
-    var showNightstand by remember { mutableStateOf(false) }
-    var canScheduleExactAlarms by remember {
-        mutableStateOf(
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
-                (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).canScheduleExactAlarms()
-        )
+    LifecycleResumeEffect(Unit) {
+        problems = ringingProblems(context)
+        onPauseOrDispose { }
+    }
+    val askForNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        problems = ringingProblems(context)
+    }
+    // Asked once there is an alarm to show, when the reason is plain.
+    val hasAlarms = !alarms.isNullOrEmpty()
+    LaunchedEffect(hasAlarms) {
+        if (hasAlarms && RingingProblem.NOTIFICATIONS in problems && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            askForNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 
-    val exactAlarmPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) {
-        canScheduleExactAlarms = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
-            (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).canScheduleExactAlarms()
+    fun say(message: String, action: String? = null, onAction: () -> Unit = {}) {
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            if (snackbar.showSnackbar(message, action, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) onAction()
+        }
     }
 
-    val notificationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { }
+    fun sayWhen(alarm: AlarmEntity) =
+        say("يرن " + AlarmScheduler.formatRemainingTimeAr(AlarmScheduler.computeNextTriggerMillis(alarm)))
 
-    LaunchedEffect(Unit) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val granted = ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-            if (!granted) {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    fun save(alarm: AlarmEntity) {
+        viewModel.saveAlarm(alarm)
+        sayWhen(alarm)
+    }
+
+    fun delete(alarm: AlarmEntity) {
+        viewModel.deleteAlarm(alarm.id)
+        val (time, period) = AlarmScheduler.formatTime12Hour(alarm.hour, alarm.minute)
+        say("حُذف منبه $time $period", "تراجع") { viewModel.saveAlarm(alarm) }
+    }
+
+    LaunchedEffect(request) {
+        when (request) {
+            AppRequest.NEW_ALARM -> overlay.open(Overlay.Editor(0L), Rect.Zero)
+            AppRequest.NIGHTSTAND -> overlay.open(Overlay.Nightstand, Rect.Zero)
+            AppRequest.SLEEP -> { overlay.close(); tab = Tab.SLEEP }
+            null -> return@LaunchedEffect
+        }
+        onRequestHandled()
+    }
+
+    val darkIcons = !MaterialTheme.colorScheme.isDark && overlay.shown != Overlay.Nightstand
+    val view = LocalView.current
+    SideEffect {
+        (view.context as? Activity)?.window?.let {
+            WindowCompat.getInsetsController(it, view).run {
+                isAppearanceLightStatusBars = darkIcons
+                isAppearanceLightNavigationBars = darkIcons
             }
         }
     }
 
-    val tabs = remember {
-        listOf(
-            NavTab(ROUTE_ALARMS, R.string.nav_alarms, Icons.Filled.Alarm, Icons.Outlined.Alarm),
-            NavTab(ROUTE_SLEEP_CALC, R.string.nav_sleep, Icons.Filled.Bedtime, Icons.Outlined.Bedtime),
-            NavTab(ROUTE_STATS, R.string.nav_stats, Icons.Filled.BarChart, Icons.Outlined.BarChart)
+    val actions = remember(viewModel, overlay) {
+        AlarmActions(
+            open = { id, from -> overlay.open(Overlay.Editor(id), from) },
+            add = ::save,
+            toggle = { alarm, on -> viewModel.toggleAlarm(alarm.id, on); if (on) sayWhen(alarm.copy(skippedUntilMillis = 0L)) },
+            toggleAll = viewModel::setAllAlarmsEnabled,
+            test = { AlarmRingingService.test(context, it) },
+            duplicate = { viewModel.duplicateAlarm(it); say("أُضيفت نسخة متوقفة") },
+            skipNext = { viewModel.skipNextAlarm(it.id) },
+            restoreNext = { viewModel.clearSkipNext(it.id) },
+            cancelSnooze = viewModel::cancelSnooze,
+            delete = ::delete,
+            nightstand = { overlay.open(Overlay.Nightstand, it) }
         )
     }
 
-    val navBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentDestination = navBackStackEntry?.destination
-    val isAlarmsTab = currentDestination?.route == ROUTE_ALARMS
-
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val useRail = maxWidth >= 600.dp
-
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            contentWindowInsets = WindowInsets.safeDrawing,
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-            topBar = {
-                if (isAlarmsTab && !canScheduleExactAlarms) {
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 10.dp)
-                            .border(
-                                1.5.dp,
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
-                                RoundedCornerShape(20.dp)
-                            ),
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.NotificationsActive,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(26.dp)
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text(
-                                    text = "فعّل المنبهات الدقيقة لضمان دقة الرنين",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Button(
-                                onClick = {
-                                    val settingsIntent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
-                                        data = Uri.parse("package:${context.packageName}")
-                                    }
-                                    exactAlarmPermissionLauncher.launch(settingsIntent)
-                                },
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary
-                                )
-                            ) {
-                                Text("تفعيل", style = MaterialTheme.typography.labelLarge)
-                            }
-                        }
-                    }
-                }
-            },
-            containerColor = if (isAlarmsTab) Color(0xFF210934) else MaterialTheme.colorScheme.background,
-            bottomBar = {
-                if (!useRail && !isAlarmsTab) {
-                    NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.98f),
-                        tonalElevation = 16.dp
-                    ) {
-                        tabs.forEach { tab ->
-                            val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = {
-                                    navController.navigate(tab.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
-                                        }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = stringResource(tab.labelRes),
-                                        modifier = Modifier.size(28.dp)
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = stringResource(tab.labelRes),
-                                        style = MaterialTheme.typography.labelMedium
-                                    )
-                                },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            )
-                        }
-                    }
-                }
+    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        val wide = maxWidth >= 600.dp
+        Row(
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).graphicsLayer {
+                // The tabs step back while a page opens over them, and cost nothing once it covers them.
+                val open = overlay.amount
+                scaleX = 1f - .06f * open
+                scaleY = scaleX
+                alpha = if (open == 1f) 0f else 1f - .5f * open
             }
-        ) { innerPadding ->
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            ) {
-                if (useRail) {
-                    NavigationRail(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    ) {
-                        tabs.forEach { tab ->
-                            val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
-                            NavigationRailItem(
-                                selected = selected,
-                                onClick = {
-                                    navController.navigate(tab.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
+        ) {
+            if (wide) TabRail(tab, { tab = it }) { overlay.open(Overlay.Editor(0L), it) }
+            Column(Modifier.weight(1f).then(if (wide) Modifier.navigationBarsPadding() else Modifier)) {
+                Box(Modifier.weight(1f)) {
+                    val pages = rememberSaveableStateHolder()
+                    AnimatedContent(
+                        tab,
+                        transitionSpec = {
+                            val towards = if (targetState > initialState) SlideDirection.Start else SlideDirection.End
+                            (fadeIn(tween(280, 60)) + slideIntoContainer(towards, tween(420, easing = Settle)) { it / 6 }) togetherWith
+                                (fadeOut(tween(140)) + slideOutOfContainer(towards, tween(420, easing = Settle)) { it / 6 })
+                        },
+                        label = "tab"
+                    ) { page ->
+                        pages.SaveableStateProvider(page) {
+                            when (page) {
+                                Tab.ALARMS -> AlarmsPage(alarms, now, actions) {
+                                    problems.firstOrNull()?.let { problem ->
+                                        Group(null, Modifier.padding(bottom = 16.dp)) {
+                                            ProblemLine(problem) {
+                                                problem.fix(context)
+                                                problems = ringingProblems(context)
+                                            }
                                         }
-                                        launchSingleTop = true
-                                        restoreState = true
                                     }
-                                },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = stringResource(tab.labelRes),
-                                        modifier = Modifier.size(28.dp)
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = stringResource(tab.labelRes),
-                                        style = MaterialTheme.typography.labelMedium
-                                    )
-                                },
-                                colors = NavigationRailItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer
+                                }
+                                Tab.SLEEP -> SleepPage(
+                                    alarms.orEmpty(), now,
+                                    onAdd = ::save,
+                                    onNap = { minutes, method ->
+                                        viewModel.startNap(minutes, method)
+                                        say("قيلولة هانئة، يرن المنبه بعد ${AlarmScheduler.formatDurationAr(minutes)}")
+                                    },
+                                    onCancelNap = { viewModel.deleteAlarm(it.id) },
+                                    onNightstand = actions.nightstand
                                 )
-                            )
+                                Tab.STATS -> StatsPage(viewModel)
+                                Tab.SETTINGS -> SettingsPage(viewModel, prefs, problems) { problems = ringingProblems(context) }
+                            }
                         }
                     }
-                }
-
-                NavHost(
-                    navController = navController,
-                    startDestination = ROUTE_ALARMS,
-                    enterTransition = { fadeIn(tween(350)) + slideInVertically(tween(350)) { it / 16 } },
-                    exitTransition = { fadeOut(tween(200)) },
-                    popEnterTransition = { fadeIn(tween(350)) + slideInVertically(tween(350)) { it / 16 } },
-                    popExitTransition = { fadeOut(tween(200)) },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    composable(ROUTE_ALARMS) {
-                        AlarmsScreen(
-                            onSleep = { navController.navigate(ROUTE_SLEEP_CALC) },
-                            onSettings = { navController.navigate(ROUTE_STATS) },
-                            alarms = alarms,
-                            nextAlarm = nextAlarm,
-                            isDarkTheme = userPrefs.isDarkTheme,
-                            onToggleTheme = { viewModel.setDarkTheme(!userPrefs.isDarkTheme) },
-                            onOpenNightstand = { showNightstand = true },
-                            onAddAlarm = {
-                                editingAlarm = null
-                                showEditorSheet = true
-                            },
-                            onEditAlarm = { alarm ->
-                                editingAlarm = alarm
-                                showEditorSheet = true
-                            },
-                            onToggleAlarm = { alarm, enabled ->
-                                viewModel.toggleAlarm(alarm, enabled)
-                            },
-                            onToggleAllAlarms = { enabled ->
-                                viewModel.setAllAlarmsEnabled(enabled)
-                                coroutineScope.launch {
-                                    snackbarHostState.showSnackbar(
-                                        if (enabled) "تم تفعيل جميع المنبهات" else "تم إيقاف جميع المنبهات"
-                                    )
-                                }
-                            },
-                            onDuplicateAlarm = { alarm ->
-                                viewModel.duplicateAlarm(alarm)
-                                coroutineScope.launch {
-                                    snackbarHostState.showSnackbar("تم نسخ المنبه كنسخة متوقفة")
-                                }
-                            },
-                            onSkipNextAlarm = { alarm ->
-                                viewModel.skipNextAlarm(alarm)
-                                coroutineScope.launch {
-                                    snackbarHostState.showSnackbar("تم تخطي التنبيه القادم لهذا المنبه")
-                                }
-                            },
-                            onClearSkipNext = { alarm ->
-                                viewModel.clearSkipNext(alarm)
-                                coroutineScope.launch {
-                                    snackbarHostState.showSnackbar("تم استرجاع موعد التنبيه القادم")
-                                }
-                            },
-                            onTestAlarm = { alarm ->
-                                viewModel.testAlarmNow(alarm)
-                            },
-                            onQuickNap = { mins, method ->
-                                viewModel.scheduleQuickNap(mins, method)
-                                coroutineScope.launch {
-                                    snackbarHostState.showSnackbar("تم ضبط منبه القيلولة بعد $mins دقيقة")
-                                }
-                            },
-                            onQuickCreateTemplate = { h, m, label, method ->
-                                viewModel.createAlarmAt(h, m, label, method)
-                                coroutineScope.launch {
-                                    snackbarHostState.showSnackbar("تم إنشاء $label بنجاح")
-                                }
-                            }
-                        )
-                    }
-
-                    composable(ROUTE_SLEEP_CALC) {
-                        SleepCalculatorScreen(
-                            nextAlarm = nextAlarm,
-                            onScheduleAlarmAt = { h, m, label, method ->
-                                viewModel.createAlarmAt(h, m, label, method)
-                                coroutineScope.launch {
-                                    snackbarHostState.showSnackbar("تمت إضافة المنبه: $label")
-                                }
-                            }
-                        )
-                    }
-
-                    composable(ROUTE_STATS) {
-                        StatsAndSettingsScreen(
-                            wakeHistory = wakeHistory,
-                            wakeStats = wakeStats,
-                            userPrefs = userPrefs,
-                            onToggleDarkTheme = { viewModel.setDarkTheme(it) },
-                            onSelectWordLanguage = { viewModel.setWordLanguage(it) },
-                            onClearHistory = { viewModel.clearHistory() },
-                            onToggleAutoUpdates = { viewModel.setAutoUpdatesEnabled(it) },
-                            onToggleBetaUpdates = { viewModel.setBetaUpdatesEnabled(it) },
-                            onCheckUpdatesNow = { forceRedownload ->
-                                viewModel.checkForUpdatesNow(forceRedownload = forceRedownload)
-                                coroutineScope.launch {
-                                    snackbarHostState.showSnackbar("جارٍ فحص التحديثات المتاحة…")
-                                }
-                            }
+                    SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)) {
+                        Snackbar(
+                            it, Modifier.widthIn(max = 480.dp).padding(horizontal = 4.dp), shape = MaterialTheme.shapes.medium,
+                            containerColor = MaterialTheme.colorScheme.inverseSurface
                         )
                     }
                 }
+                if (!wide) TabBar(tab, { tab = it }) { overlay.open(Overlay.Editor(0L), it) }
+            }
+        }
+
+        Reveal(overlay, onBack = overlay::close) { page ->
+            when (page) {
+                is Overlay.Editor -> {
+                    // After a restart the alarms may still be loading.
+                    val initial = remember(page, alarms != null) {
+                        if (page.alarmId == 0L) newAlarm() else alarms?.firstOrNull { it.id == page.alarmId }
+                    }
+                    if (initial != null) EditorScreen(initial, now, actions, onSave = { save(it); overlay.close() }, onClose = overlay::close)
+                }
+                Overlay.Nightstand -> NightstandScreen(alarms.orEmpty(), overlay::close)
             }
         }
     }
+}
 
-    if (showEditorSheet) {
-        AlarmEditorSheet(
-            existingAlarm = editingAlarm,
-            onSave = { entity ->
-                viewModel.saveAlarm(entity)
-                coroutineScope.launch {
-                    snackbarHostState.showSnackbar("تم حفظ وتفعيل المنبه")
-                }
-            },
-            onDelete = { entity ->
-                viewModel.deleteAlarm(entity)
-                coroutineScope.launch {
-                    snackbarHostState.showSnackbar("تم حذف المنبه")
-                }
-            },
-            onDismiss = { showEditorSheet = false }
-        )
+/** Four quiet icons on the page's own ground, around the one solid plate. */
+@Composable
+private fun TabBar(selected: Tab, onSelect: (Tab) -> Unit, onAdd: (Rect) -> Unit) = Row(
+    Modifier.fillMaxWidth().navigationBarsPadding().height(64.dp).padding(horizontal = 8.dp),
+    verticalAlignment = Alignment.CenterVertically
+) {
+    Tab.entries.forEach { tab ->
+        if (tab == Tab.STATS) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { AddButton(onAdd) }
+        TabItem(tab, tab == selected, Modifier.weight(1f).fillMaxHeight()) { onSelect(tab) }
     }
+}
 
-    if (showNightstand) {
-        NightstandScreen(
-            nextAlarm = nextAlarm,
-            onClose = { showNightstand = false }
-        )
+@Composable
+private fun TabRail(selected: Tab, onSelect: (Tab) -> Unit, onAdd: (Rect) -> Unit) = Column(
+    Modifier.fillMaxHeight().systemBarsPadding().padding(horizontal = 16.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
+) {
+    AddButton(onAdd)
+    Spacer(Modifier.height(8.dp))
+    Tab.entries.forEach { tab -> TabItem(tab, tab == selected, Modifier.size(56.dp)) { onSelect(tab) } }
+}
+
+@Composable
+private fun AddButton(onAdd: (Rect) -> Unit) {
+    val spot = remember { Spot() }
+    Box(
+        Modifier
+            .spot(spot)
+            .size(width = 56.dp, height = 44.dp)
+            .tap(MaterialTheme.shapes.medium) { onAdd(spot.bounds) }
+            .background(MaterialTheme.colorScheme.primary),
+        contentAlignment = Alignment.Center
+    ) { Icon(Icons.Plus, "منبه جديد", Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onPrimary) }
+}
+
+@Composable
+private fun TabItem(tab: Tab, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val color by animateColorAsState(if (selected) colors.onBackground else colors.outline, tween(220), label = "tab")
+    Box(modifier.selectable(selected, role = Role.Tab, onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(tab.icon, tab.title, Modifier.size(25.dp), tint = color)
     }
 }

@@ -2,102 +2,163 @@ package com.example.data.local
 
 import com.example.alarm.AlarmScheduler
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.util.Calendar
 
 class AlarmRepository(
     private val alarmDao: AlarmDao,
-    private val scheduler: AlarmScheduler
+    private val scheduler: AlarmScheduler,
+    private val onScheduleChanged: () -> Unit = {}
 ) {
     val allAlarms: Flow<List<AlarmEntity>> = alarmDao.getAllAlarms()
-    val recentWakeHistory: Flow<List<WakeHistoryEntity>> = alarmDao.getRecentWakeHistory()
-    val allWakeHistory: Flow<List<WakeHistoryEntity>> = alarmDao.getAllWakeHistory()
-    val totalWakeupsCount: Flow<Int> = alarmDao.getTotalWakeupsCount()
-    val averageChallengeSeconds: Flow<Double?> = alarmDao.getAverageChallengeSeconds()
-    val zeroSnoozeCount: Flow<Int> = alarmDao.getZeroSnoozeCount()
+    val wakeHistory: Flow<List<WakeHistoryEntity>> = alarmDao.getAllWakeHistory()
 
-    suspend fun getAlarmById(id: Long): AlarmEntity? = alarmDao.getAlarmById(id)
+    // Changes are read-modify-write, and the ringing service may be touching the same row.
+    private val lock = Mutex()
 
-    suspend fun saveAlarm(alarm: AlarmEntity): Long {
-        val safeAlarm = alarm.normalizedForStorage()
-        val savedId = if (alarm.id == 0L) {
-            alarmDao.insertAlarm(safeAlarm)
+    suspend fun getAllAlarmsOnce(): List<AlarmEntity> = alarmDao.getAllAlarmsOnce()
+
+    suspend fun saveAlarm(alarm: AlarmEntity): Long = lock.withLock { store(alarm) }
+
+    /** Rings [minutes] from now and leaves nothing behind in the list; returns the ring time. */
+    suspend fun startNap(minutes: Int, method: DismissMethod = DismissMethod.SHAPES): Long = lock.withLock {
+        val target = AlarmScheduler.computeQuickNapTargetMillis(minutes = minutes)
+        val time = Calendar.getInstance().apply { timeInMillis = target }
+        store(
+            AlarmEntity(
+                hour = time.get(Calendar.HOUR_OF_DAY),
+                minute = time.get(Calendar.MINUTE),
+                label = "قيلولة",
+                dismissMethod = method.name,
+                snoozeMinutes = 5,
+                soundPreset = SoundPreset.GENTLE_DAWN.name,
+                deleteAfterUse = true
+            )
+        )
+        target
+    }
+
+    suspend fun toggleAlarm(id: Long, enabled: Boolean) = lock.withLock {
+        alarmDao.getAlarmById(id)?.let { switch(it, enabled) }
+    }
+
+    suspend fun setAllAlarmsEnabled(enabled: Boolean) = lock.withLock {
+        alarmDao.getAllAlarmsOnce().forEach { switch(it, enabled) }
+    }
+
+    suspend fun skipNextOccurrence(id: Long) = update(id) {
+        if (it.repeatDaysBitmask == 0 || !it.isEnabled) return@update it
+        val next = AlarmScheduler.computeNextTriggerMillis(it.copy(skippedUntilMillis = 0L))
+        it.copy(skippedUntilMillis = next + 60_000L)
+    }
+
+    suspend fun clearSkipNext(id: Long) = update(id) { it.copy(skippedUntilMillis = 0L) }
+
+    suspend fun deleteAlarm(id: Long) = lock.withLock { remove(id) }
+
+    /**
+     * Called as the alarm starts to ring. A one-shot is spent here and a repeating alarm gets its
+     * next day here, so neither depends on the challenge being solved.
+     */
+    suspend fun onRinging(id: Long, isSnooze: Boolean): AlarmEntity? = lock.withLock {
+        val alarm = alarmDao.getAlarmById(id) ?: return@withLock null
+        val ringing = if (isSnooze) {
+            alarm.copy(snoozedUntilMillis = 0L)
         } else {
-            alarmDao.updateAlarm(safeAlarm)
-            alarm.id
+            alarm.copy(isEnabled = alarm.isEnabled && alarm.repeatDaysBitmask != 0, skippedUntilMillis = 0L)
+                .withoutSnooze()
         }
-        val finalAlarm = safeAlarm.copy(id = savedId)
-        scheduler.scheduleAlarm(finalAlarm)
-        return savedId
+        store(ringing)
+        ringing
     }
 
-    suspend fun toggleAlarm(alarm: AlarmEntity, enabled: Boolean) {
-        val clearedSkip = if (!enabled) 0L else alarm.skippedUntilMillis
-        alarmDao.setAlarmEnabled(alarm.id, enabled)
-        if (!enabled) {
-            alarmDao.setSkippedUntil(alarm.id, 0L)
+    suspend fun snooze(id: Long) = update(id) {
+        it.copy(
+            snoozedUntilMillis = AlarmScheduler.computeSnoozeTargetMillis(snoozeMinutes = it.snoozeMinutes),
+            snoozeCount = it.snoozeCount + 1
+        )
+    }
+
+    /** Ends the ring or its pending snooze. [challengeSeconds] is null when nobody solved the challenge. */
+    suspend fun finish(alarm: AlarmEntity, challengeSeconds: Int? = null) = lock.withLock {
+        alarmDao.getAlarmById(alarm.id)?.let {
+            if (it.deleteAfterUse) remove(it.id) else store(it.withoutSnooze())
         }
-        val updated = alarm.copy(isEnabled = enabled, skippedUntilMillis = clearedSkip)
-        scheduler.scheduleAlarm(updated)
-    }
-
-    suspend fun skipNextOccurrence(alarm: AlarmEntity) {
-        if (alarm.repeatDaysBitmask == 0 || !alarm.isEnabled) return
-        val baseAlarm = alarm.copy(skippedUntilMillis = 0L)
-        val nextUnSkipped = AlarmScheduler.computeNextTriggerMillis(baseAlarm)
-        val skipUntil = nextUnSkipped + 60_000L
-        alarmDao.setSkippedUntil(alarm.id, skipUntil)
-        scheduler.scheduleAlarm(alarm.copy(skippedUntilMillis = skipUntil))
-    }
-
-    suspend fun clearSkipNext(alarm: AlarmEntity) {
-        alarmDao.setSkippedUntil(alarm.id, 0L)
-        scheduler.scheduleAlarm(alarm.copy(skippedUntilMillis = 0L))
-    }
-
-    suspend fun setAllAlarmsEnabled(enabled: Boolean) {
-        val alarms = alarmDao.getAllAlarmsOnce()
-        alarmDao.setAllAlarmsEnabled(enabled)
-        if (!enabled) {
-            alarmDao.clearSkipForDisabledAlarms()
-        }
-        alarms.forEach { alarm ->
-            scheduler.scheduleAlarm(
-                alarm.copy(
-                    isEnabled = enabled,
-                    skippedUntilMillis = if (enabled) alarm.skippedUntilMillis else 0L
+        if (challengeSeconds != null) {
+            alarmDao.insertWakeHistory(
+                WakeHistoryEntity(
+                    alarmLabel = alarm.label.ifBlank { "منبه الاستيقاظ" },
+                    dismissMethod = alarm.dismissMethod,
+                    dismissedAtMillis = System.currentTimeMillis(),
+                    snoozeCount = alarm.snoozeCount,
+                    challengeDurationSeconds = challengeSeconds
                 )
             )
         }
     }
 
-    suspend fun deleteAlarm(alarm: AlarmEntity) {
-        scheduler.cancelAlarm(alarm.id)
-        alarmDao.deleteAlarm(alarm)
-    }
-
-    suspend fun rescheduleAllEnabled() {
-        alarmDao.getEnabledAlarmsOnce().forEach { alarm ->
-            scheduler.scheduleAlarm(alarm)
+    /**
+     * Hands every pending ring back to AlarmManager, which forgets them on reboot and force-stop.
+     * A ring that is only minutes late still goes off; returns the alarms that are past waking up for.
+     */
+    suspend fun rescheduleAll(nowMillis: Long = System.currentTimeMillis()): List<AlarmEntity> = lock.withLock {
+        val tooLate = nowMillis - LATE_RING_WINDOW_MILLIS
+        alarmDao.getAllAlarmsOnce().filter { alarm ->
+            val ringLost = alarm.isEnabled && alarm.nextTriggerMillis in 1 until tooLate
+            val snoozeLost = alarm.snoozedUntilMillis in 1 until tooLate
+            val current = if (snoozeLost) alarm.withoutSnooze() else alarm
+            when {
+                ringLost && alarm.repeatDaysBitmask == 0 ->
+                    if (alarm.deleteAfterUse) remove(alarm.id) else store(current.copy(isEnabled = false))
+                alarm.isEnabled && alarm.nextTriggerMillis in tooLate..nowMillis ->
+                    scheduler.schedule(alarm.id, alarm.nextTriggerMillis)
+                else -> store(current)
+            }
+            ringLost || snoozeLost
         }
     }
 
-    suspend fun recordWakeHistory(
-        alarmLabel: String,
-        dismissMethod: String,
-        snoozeCount: Int,
-        challengeDurationSeconds: Int
-    ) {
-        alarmDao.insertWakeHistory(
-            WakeHistoryEntity(
-                alarmLabel = alarmLabel.ifBlank { "منبه الاستيقاظ" },
-                dismissMethod = dismissMethod,
-                dismissedAtMillis = System.currentTimeMillis(),
-                snoozeCount = snoozeCount,
-                challengeDurationSeconds = challengeDurationSeconds
-            )
-        )
+    suspend fun clearHistory() = alarmDao.clearWakeHistory()
+
+    private suspend fun update(id: Long, change: (AlarmEntity) -> AlarmEntity) {
+        lock.withLock { alarmDao.getAlarmById(id)?.let { store(change(it)) } }
     }
 
-    suspend fun clearHistory() {
-        alarmDao.clearWakeHistory()
+    /** The one place that writes an alarm, so the stored row and AlarmManager cannot disagree. */
+    private suspend fun store(alarm: AlarmEntity): Long {
+        val safe = alarm.normalizedForStorage()
+        val next = if (safe.isEnabled) AlarmScheduler.computeNextTriggerMillis(safe) else 0L
+        val created = if (safe.id == 0L) System.currentTimeMillis() else safe.createdAt
+        val id = alarmDao.insertAlarm(safe.copy(nextTriggerMillis = next, createdAt = created))
+        if (next > 0L) scheduler.schedule(id, next) else scheduler.cancel(id)
+        if (safe.snoozedUntilMillis > 0L) {
+            scheduler.scheduleSnooze(id, safe.snoozedUntilMillis)
+        } else {
+            scheduler.cancelSnooze(id)
+        }
+        onScheduleChanged()
+        return id
+    }
+
+    private suspend fun remove(id: Long) {
+        scheduler.cancel(id)
+        scheduler.cancelSnooze(id)
+        alarmDao.deleteAlarm(id)
+        onScheduleChanged()
+    }
+
+    private suspend fun switch(alarm: AlarmEntity, enabled: Boolean) {
+        when {
+            enabled && alarm.isEnabled -> Unit
+            !enabled && alarm.deleteAfterUse -> remove(alarm.id)
+            else -> store(alarm.copy(isEnabled = enabled, skippedUntilMillis = 0L).withoutSnooze())
+        }
+    }
+
+    private fun AlarmEntity.withoutSnooze() = copy(snoozedUntilMillis = 0L, snoozeCount = 0)
+
+    private companion object {
+        const val LATE_RING_WINDOW_MILLIS = 10 * 60_000L
     }
 }

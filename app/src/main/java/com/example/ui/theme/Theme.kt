@@ -1,88 +1,142 @@
 package com.example.ui.theme
 
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.example.data.local.ThemeMode
 
-private val FajrDarkColorScheme = darkColorScheme(
-    primary = DawnAmber,
-    onPrimary = OnDawnAmber,
-    primaryContainer = DawnAmberContainer,
-    onPrimaryContainer = OnDawnAmberContainer,
-    secondary = SkyCyan,
-    onSecondary = OnSkyCyan,
-    secondaryContainer = SkyCyanContainer,
-    onSecondaryContainer = OnSkyCyanContainer,
-    tertiary = SunriseCoral,
-    onTertiary = OnSunriseCoral,
-    tertiaryContainer = SunriseCoralContainer,
-    onTertiaryContainer = OnSunriseCoralContainer,
-    background = MidnightBackground,
-    onBackground = SlateTextPrimary,
-    surface = MidnightSurface,
-    onSurface = SlateTextPrimary,
-    surfaceVariant = MidnightSurfaceVariant,
-    onSurfaceVariant = SlateTextSecondary,
-    surfaceContainerLow = MidnightSurface,
-    surfaceContainer = MidnightSurfaceElevated,
-    surfaceContainerHigh = MidnightSurfaceVariant,
-    outline = MidnightOutline,
-    outlineVariant = MidnightOutlineVariant,
-    error = DangerRed,
-    onError = Color.White
+// Monochrome first: what can be pressed or is chosen is a solid plate in the text colour. `surfaceContainer` is
+// a card, `surfaceContainerHigh` a control, `outline` the quietest text and `outlineVariant` a hairline.
+private val Ink = Color(0xFF111113)
+
+private val DarkScheme = darkColorScheme(
+    primary = Color.White,
+    onPrimary = Ink,
+    primaryContainer = Color.White,
+    onPrimaryContainer = Ink,
+    secondaryContainer = Color(0xFF1C1C20),
+    onSecondaryContainer = Color.White,
+    tertiary = Color(0xFFFF6B3D),
+    onTertiary = Ink,
+    background = Color(0xFF09090B),
+    onBackground = Color.White,
+    surface = Color(0xFF09090B),
+    onSurface = Color.White,
+    onSurfaceVariant = Color(0xFFA1A1AA),
+    surfaceVariant = Color(0xFF1C1C20),
+    surfaceContainerLow = Color(0xFF141417),
+    surfaceContainer = Color(0xFF141417),
+    surfaceContainerHigh = Color(0xFF1C1C20),
+    surfaceContainerHighest = Color(0xFF2A2A30),
+    surfaceBright = Color(0xFF1C1C20),
+    surfaceTint = Color.Transparent,
+    inverseSurface = Color.White,
+    inverseOnSurface = Ink,
+    inversePrimary = Ink,
+    outline = Color(0xFF8A8A94),
+    outlineVariant = Color(0x14FFFFFF),
+    error = Color(0xFFF87171),
+    onError = Ink
 )
 
-private val FajrLightColorScheme = lightColorScheme(
-    primary = AmberDeep,
+private val LightScheme = lightColorScheme(
+    primary = Ink,
     onPrimary = Color.White,
-    primaryContainer = AmberLightContainer,
-    onPrimaryContainer = OnAmberLightContainer,
-    secondary = SkyBlueDeep,
-    onSecondary = Color.White,
-    secondaryContainer = SkyBlueLightContainer,
-    onSecondaryContainer = OnSkyBlueLightContainer,
-    tertiary = CoralDeep,
+    primaryContainer = Ink,
+    onPrimaryContainer = Color.White,
+    secondaryContainer = Color(0xFFECECEF),
+    onSecondaryContainer = Ink,
+    tertiary = Color(0xFFC8410F),
     onTertiary = Color.White,
-    tertiaryContainer = CoralLightContainer,
-    onTertiaryContainer = OnCoralLightContainer,
-    background = MorningBackground,
-    onBackground = MorningTextPrimary,
-    surface = MorningSurface,
-    onSurface = MorningTextPrimary,
-    surfaceVariant = MorningSurfaceVariant,
-    onSurfaceVariant = MorningTextSecondary,
-    surfaceContainerLow = MorningSurface,
-    surfaceContainer = MorningSurfaceElevated,
-    surfaceContainerHigh = MorningSurfaceVariant,
-    outline = MorningOutline,
-    error = DangerRed,
+    background = Color(0xFFF6F6F7),
+    onBackground = Ink,
+    surface = Color(0xFFF6F6F7),
+    onSurface = Ink,
+    onSurfaceVariant = Color(0xFF55555F),
+    surfaceVariant = Color(0xFFECECEF),
+    surfaceContainerLow = Color.White,
+    surfaceContainer = Color.White,
+    surfaceContainerHigh = Color(0xFFECECEF),
+    surfaceContainerHighest = Color(0xFFD9D9DF),
+    surfaceBright = Color.White,
+    surfaceTint = Color.Transparent,
+    inverseSurface = Ink,
+    inverseOnSurface = Color.White,
+    inversePrimary = Color.White,
+    outline = Color(0xFF666671),
+    outlineVariant = Color(0x14000000),
+    error = Color(0xFFC62828),
     onError = Color.White
 )
 
-val FajrShapes = Shapes(
-    extraSmall = RoundedCornerShape(10.dp),
-    small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(20.dp),
-    large = RoundedCornerShape(26.dp),
-    extraLarge = RoundedCornerShape(34.dp)
+/** The one accent, kept for small marks: the hand of the alarm on every dial and ruler. */
+val ColorScheme.hand: Color get() = tertiary
+
+/** A tick that is not lit. */
+val ColorScheme.unlit: Color get() = onBackground.copy(alpha = if (isDark) .17f else .2f)
+
+val ColorScheme.positive: Color get() = if (isDark) Color(0xFF34D399) else Color(0xFF15803D)
+
+val ColorScheme.isDark: Boolean get() = background.luminance() < .5f
+
+/** Chips 8, buttons and rows 12, cards 16, sheets and dialogs 20. */
+private val FajrShapes = Shapes(
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(8.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(16.dp),
+    extraLarge = RoundedCornerShape(20.dp)
 )
+
+/** The one easing curve: quick to answer, slow to settle. */
+val Settle = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 @Composable
-fun FajrAlarmTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    content: @Composable () -> Unit
-) {
-    val colorScheme = if (darkTheme) FajrDarkColorScheme else FajrLightColorScheme
+fun ThemeMode.isDark(): Boolean = when (this) {
+    ThemeMode.SYSTEM -> isSystemInDarkTheme()
+    ThemeMode.LIGHT -> false
+    ThemeMode.DARK -> true
+}
+
+/** What lies above the page, a sheet or a dialog, is one step lighter, and so are the controls on it. */
+@Composable
+fun Raised(content: @Composable () -> Unit) {
+    val colors = MaterialTheme.colorScheme
     MaterialTheme(
-        colorScheme = colorScheme,
-        typography = FajrTypography,
-        shapes = FajrShapes,
+        colors.copy(
+            surfaceContainer = colors.surfaceBright,
+            surfaceContainerHigh = if (colors.isDark) colors.surfaceContainerHighest else colors.surfaceContainerHigh
+        ),
         content = content
     )
+}
+
+/** The interface is Arabic only, so it is right-to-left whatever the phone's language is. */
+@Composable
+fun FajrAlarmTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        MaterialTheme(
+            colorScheme = if (darkTheme) DarkScheme else LightScheme,
+            typography = FajrTypography,
+            shapes = FajrShapes
+        ) {
+            CompositionLocalProvider(
+                LocalIndication provides Give(FajrShapes.medium, MaterialTheme.colorScheme.primary),
+                content = content
+            )
+        }
+    }
 }

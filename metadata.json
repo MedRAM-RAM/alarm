@@ -1,6 +1,6 @@
 {
   "name": "منبه فجر",
-  "description": "منبه استيقاظ ذكي يعرض الطقس الحالي ووقت الاستيقاظ القادم مع تحديات الكلمة العشوائية ورسم النمط وحاسبة النوم",
+  "description": "منبه عربي لا يتوقف قبل أن تستيقظ: عشرة تحديات لإيقاف الرنين ونغمات أصلية وحاسبة نوم وويدجت",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
