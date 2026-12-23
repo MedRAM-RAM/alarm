@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.0
+## 1.2.0 - 2026-12-23
 
 - Fajr alarm that follows the prayer times of your place, up to two hours before or one hour after, with nine calculation methods. Worked out on the phone, from a city you choose or an approximate location
 - Ten looks, seven of them in colour with softly blurred lights that drift behind the page; those of Spectrum never stop changing, through every colour
