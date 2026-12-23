@@ -7,6 +7,7 @@ import android.content.Intent
 import android.os.Build
 import com.example.MainActivity
 import com.example.data.local.AlarmEntity
+import com.example.data.local.PrayerPlace
 import com.example.data.local.RepeatDays
 import java.util.Calendar
 import java.util.Locale
@@ -65,11 +66,14 @@ class AlarmScheduler(private val context: Context) {
             Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
                 context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
 
+        /** Without a [place], an alarm that follows Fajr rings at the hour and minute worked out when it was last stored. */
         fun computeNextTriggerMillis(
             alarm: AlarmEntity,
-            nowMillis: Long = System.currentTimeMillis()
+            nowMillis: Long = System.currentTimeMillis(),
+            place: PrayerPlace? = null
         ): Long {
             val effectiveNow = maxOf(nowMillis, alarm.skippedUntilMillis)
+            if (alarm.fajrOffset != null && place != null) return nextAtFajr(alarm, alarm.fajrOffset, effectiveNow, place)
             val now = Calendar.getInstance().apply { timeInMillis = effectiveNow }
             val candidate = Calendar.getInstance().apply {
                 timeInMillis = effectiveNow
@@ -100,6 +104,20 @@ class AlarmScheduler(private val context: Context) {
 
             candidate.add(Calendar.DAY_OF_YEAR, 1)
             return candidate.timeInMillis
+        }
+
+        private fun nextAtFajr(alarm: AlarmEntity, offset: Int, nowMillis: Long, place: PrayerPlace): Long {
+            // From yesterday on: far from home, the day at the place is not the day on the phone.
+            val day = Calendar.getInstance().apply { timeInMillis = nowMillis; add(Calendar.DAY_OF_YEAR, -1) }
+            val days = alarm.repeatDaysBitmask and RepeatDays.EVERY_DAY
+            while (true) {
+                if (days == 0 || RepeatDays.isDaySelected(days, day.get(Calendar.DAY_OF_WEEK))) {
+                    val fajr = Fajr.millis(day.get(Calendar.YEAR), day.get(Calendar.MONTH), day.get(Calendar.DAY_OF_MONTH), place)
+                    val ring = fajr + offset * 60_000L
+                    if (ring > nowMillis) return ring
+                }
+                day.add(Calendar.DAY_OF_YEAR, 1)
+            }
         }
 
         /** The soonest ring among [alarms] and its time, pending snoozes included. */

@@ -20,6 +20,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import com.example.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
@@ -185,7 +186,7 @@ object AppUpdater {
         val id = runCatching {
             context.getSystemService(DownloadManager::class.java).enqueue(
                 DownloadManager.Request(Uri.parse(release.apkUrl))
-                    .setTitle("تحديث منبه فجر ${release.version}")
+                    .setTitle("تحديث ${context.getString(R.string.app_name)} ${release.version}")
                     .setMimeType(APK_TYPE)
                     .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
                     .setAllowedOverMetered(overMetered)

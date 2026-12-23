@@ -9,7 +9,10 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import com.example.FajrAlarmApplication
 import com.example.data.local.AlarmEntity
 import com.example.data.local.AlarmRepository
+import com.example.data.local.ClockFace
 import com.example.data.local.DismissMethod
+import com.example.data.local.Look
+import com.example.data.local.PrayerPlace
 import com.example.data.local.RepeatDays
 import com.example.data.local.ThemeMode
 import com.example.data.local.UserPreferencesRepository
@@ -108,6 +111,8 @@ class AlarmViewModel(
     val wakeHistory: StateFlow<List<WakeHistoryEntity>?> = alarmRepository.wakeHistory.whileVisible(null)
     val userPrefs: StateFlow<UserPrefsState?> = userPrefsRepo.userPrefs.whileVisible(null)
 
+    val prayerPlace: StateFlow<PrayerPlace?> = alarmRepository.prayerPlace
+
     private fun <T> Flow<T>.whileVisible(initial: T) =
         stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), initial)
 
@@ -145,6 +150,16 @@ class AlarmViewModel(
     fun clearHistory() = launch { alarmRepository.clearHistory() }
 
     fun setThemeMode(mode: ThemeMode) = launch { userPrefsRepo.setThemeMode(mode) }
+
+    fun setLook(look: Look) = launch { userPrefsRepo.setLook(look) }
+
+    fun setClockFace(face: ClockFace) = launch { userPrefsRepo.setClockFace(face) }
+
+    fun setAnimationsEnabled(enabled: Boolean) = launch { userPrefsRepo.setAnimationsEnabled(enabled) }
+
+    fun setWatchAlertsEnabled(enabled: Boolean) = launch { userPrefsRepo.setWatchAlertsEnabled(enabled) }
+
+    fun setPrayerPlace(place: PrayerPlace) = launch { alarmRepository.setPrayerPlace(place) }
 
     fun setWordLanguage(language: String) = launch { userPrefsRepo.setWordLanguage(language) }
 

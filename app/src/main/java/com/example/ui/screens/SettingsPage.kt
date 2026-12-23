@@ -1,18 +1,29 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,58 +33,110 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.BuildConfig
+import com.example.FajrAlarmApplication
+import com.example.alarm.AlarmNotifications
 import com.example.alarm.AlarmScheduler
+import com.example.alarm.PhoneStarter
 import com.example.alarm.RingingProblem
+import com.example.alarm.copyToPhoneClock
 import com.example.alarm.fix
 import com.example.alarm.isAutostartOff
 import com.example.alarm.isBatteryRestricted
 import com.example.alarm.openAutostartSettings
 import com.example.alarm.openBatterySettings
+import com.example.data.local.AlarmEntity
+import com.example.data.local.ClockFace
+import com.example.data.local.Look
+import com.example.data.local.PrayerPlace
 import com.example.data.local.ThemeMode
 import com.example.data.local.UserPrefsState
 import com.example.ui.AlarmViewModel
+import com.example.ui.components.AnalogClock
 import com.example.ui.components.ChoiceLine
 import com.example.ui.components.Dates
 import com.example.ui.components.Group
 import com.example.ui.components.Line
 import com.example.ui.components.MainButton
+import com.example.ui.components.MethodSheet
 import com.example.ui.components.OpenLine
 import com.example.ui.components.Page
+import com.example.ui.components.PlaceSheet
 import com.example.ui.components.QuietButton
+import com.example.ui.components.Segmented
 import com.example.ui.components.Sheet
 import com.example.ui.components.SwitchLine
+import com.example.ui.components.TickRing
 import com.example.ui.components.appear
+import com.example.ui.components.fajrText
 import com.example.ui.icons.Icons
+import com.example.ui.theme.FajrAlarmTheme
+import com.example.ui.theme.Give
+import com.example.ui.theme.Ground
 import com.example.ui.theme.Settle
+import com.example.ui.theme.isDark
 import com.example.ui.theme.positive
 import com.example.ui.theme.unlit
 import com.example.update.AppUpdater
 import com.example.update.UpdateUiState
 
-private enum class Setting { THEME, WORDS }
+private enum class Setting { PHONE_OFF, LOOK, FACE, PLACE, METHOD, WORDS }
 
 private val WORD_LANGUAGES = mapOf("AR" to "عربية", "EN" to "إنجليزية")
 
 @Composable
-fun SettingsPage(viewModel: AlarmViewModel, prefs: UserPrefsState, problems: List<RingingProblem>, onProblemsChanged: () -> Unit) {
+fun SettingsPage(
+    viewModel: AlarmViewModel,
+    prefs: UserPrefsState,
+    now: Long,
+    place: PrayerPlace?,
+    problems: List<RingingProblem>,
+    onProblemsChanged: () -> Unit
+) {
+    val context = LocalContext.current
     var choosing by rememberSaveable { mutableStateOf<Setting?>(null) }
+    val starter = remember { (context.applicationContext as FajrAlarmApplication).container.phoneStarter }
+    val startsPhone by starter.isOn.collectAsStateWithLifecycle()
     Page("الإعدادات") {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Readiness(problems, onProblemsChanged)
-            Group(null, Modifier.appear(2)) {
-                OpenLine(Icons.SunMoon, "المظهر", prefs.themeMode.titleAr) { choosing = Setting.THEME }
+            Group("الرنين", Modifier.appear(2)) {
+                OpenLine(
+                    Icons.PowerOff, "إذا كان الهاتف مطفأ",
+                    if (startsPhone) "يشتغل وحده وقت المنبه" else "كيف يرن المنبه رغم ذلك"
+                ) { choosing = Setting.PHONE_OFF }
+                SwitchLine(
+                    Icons.Watch, "تنبيه الساعة الذكية", "تهتز مع المنبه، ما لم تكن في وضع النوم أو عدم الإزعاج", prefs.watchAlertsEnabled
+                ) {
+                    viewModel.setWatchAlertsEnabled(it)
+                    if (it) AlarmNotifications.tryWatch(context) else AlarmNotifications.calmWatch(context)
+                }
+            }
+            Group("الشكل", Modifier.appear(3)) {
+                OpenLine(Icons.Palette, "المظهر", "${prefs.look.titleAr} · ${prefs.themeMode.titleAr}") { choosing = Setting.LOOK }
+                OpenLine(Icons.Clock, "شكل الساعة", prefs.clockFace.titleAr) { choosing = Setting.FACE }
+                SwitchLine(Icons.Wind, "الحركات", "انتقالات الصفحات وحركة الألوان والعقارب", prefs.animationsEnabled, onChange = viewModel::setAnimationsEnabled)
+            }
+            Group("مواقيت الفجر", Modifier.appear(4)) {
+                OpenLine(Icons.Pin, "مكان الصلاة", place?.let { "${it.name} · الفجر ${fajrText(it, now)}" } ?: "حدده ليرن المنبه مع الفجر") { choosing = Setting.PLACE }
+                if (place != null) OpenLine(Icons.Sunrise, "طريقة الحساب", place.method.titleAr) { choosing = Setting.METHOD }
+            }
+            Group("التحديات", Modifier.appear(5)) {
                 OpenLine(Icons.Languages, "لغة الكلمات العشوائية", WORD_LANGUAGES[prefs.wordLanguage].orEmpty()) { choosing = Setting.WORDS }
             }
-            Group("التحديثات", Modifier.appear(3)) {
+            Group("التحديثات", Modifier.appear(6)) {
                 Updates()
                 SwitchLine(
                     Icons.Refresh, "تحديث تلقائي", "فحص مرتين يومياً وتنزيل عبر شبكة Wi-Fi",
@@ -85,22 +148,101 @@ fun SettingsPage(viewModel: AlarmViewModel, prefs: UserPrefsState, problems: Lis
                 )
             }
             Text(
-                "النغمات أصلية للتطبيق. الخطان IBM Plex Sans Arabic وInter برخصة OFL، والأيقونات Lucide برخصة ISC",
-                Modifier.appear(4).padding(horizontal = 24.dp),
+                "النغمات أصلية للتطبيق. الخطان IBM Plex Sans Arabic وInter برخصة OFL، والأيقونات Lucide برخصة ISC، ومواقع المدن من GeoNames برخصة CC BY 4.0",
+                Modifier.appear(7).padding(horizontal = 24.dp),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
             )
         }
     }
     when (choosing) {
-        Setting.THEME -> Sheet("المظهر", { choosing = null }) { close ->
-            ThemeMode.entries.forEach { ChoiceLine(it.titleAr, it == prefs.themeMode, { viewModel.setThemeMode(it); close() }) }
+        Setting.PHONE_OFF -> {
+            val alarms by viewModel.alarms.collectAsStateWithLifecycle()
+            PhoneOffSheet(starter, startsPhone, AlarmScheduler.nextRing(alarms.orEmpty(), now)?.first) { choosing = null }
         }
+        Setting.LOOK -> Sheet("المظهر", { choosing = null }, done = true) {
+            Segmented(ThemeMode.entries, prefs.themeMode, viewModel::setThemeMode, Modifier.padding(12.dp)) { it.titleAr }
+            val dark = prefs.themeMode.isDark()
+            Tiles(Look.entries, prefs.look, viewModel::setLook, { it.titleAr }) { look ->
+                FajrAlarmTheme(dark, look, ClockFace.TICKS) {
+                    Ground(Modifier.fillMaxSize())
+                    TickRing(24, .5f, .4f, Modifier.fillMaxSize(.6f), length = 7.dp)
+                }
+            }
+        }
+        Setting.FACE -> Sheet("شكل الساعة", { choosing = null }, done = true) {
+            Tiles(ClockFace.entries, prefs.clockFace, viewModel::setClockFace, { it.titleAr }) { face ->
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHigh))
+                val dial = Modifier.fillMaxSize(.74f)
+                if (face == ClockFace.HANDS) AnalogClock(now, null, dial)
+                else TickRing(36, .5f, .4f, dial, length = 7.dp, face = face)
+            }
+        }
+        Setting.PLACE -> PlaceSheet(place, viewModel::setPrayerPlace) { choosing = null }
+        Setting.METHOD -> place?.let { MethodSheet(it, now, viewModel::setPrayerPlace) { choosing = null } }
         Setting.WORDS -> Sheet("لغة الكلمات العشوائية", { choosing = null }) { close ->
             WORD_LANGUAGES.forEach { (code, title) ->
                 ChoiceLine(title, code == prefs.wordLanguage, { viewModel.setWordLanguage(code); close() })
             }
         }
         null -> Unit
+    }
+}
+
+/** This app cannot ring on a phone that is off, but something else may start the phone or ring in its place. */
+@Composable
+private fun PhoneOffSheet(starter: PhoneStarter, on: Boolean, next: AlarmEntity?, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission(), starter::turn)
+    var noClock by remember { mutableStateOf(false) }
+    Sheet("إذا كان الهاتف مطفأ", onDismiss, done = true) {
+        Text(
+            "لا يعمل أي تطبيق على هاتف مطفأ، لكن هاتفك قد يشتغل وحده أو ترن ساعته الأصلية", Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (starter.isAvailable) {
+            SwitchLine(
+                Icons.Power, "تشغيل الهاتف وقت المنبه", "ثم يرن التطبيق دون فتح القفل. جرّبه أولاً، فبعض الهواتف لا تستجيب", on
+            ) { if (it && !starter.isAllowed) ask.launch(PhoneStarter.PERMISSION) else starter.turn(it) }
+        }
+        if (next != null) {
+            OpenLine(
+                Icons.Copy, "نسخ المنبه القادم إلى ساعة الهاتف",
+                when {
+                    noClock -> "لا توجد ساعة تقبل النسخ"
+                    next.fajrOffset != null -> "لرنة واحدة لأن وقت الفجر يتغير. ثم فعّل في إعداداتها الرنين والهاتف مطفأ، إن وجدته"
+                    else -> "ثم فعّل في إعداداتها الرنين والهاتف مطفأ، إن وجدته"
+                }
+            ) { noClock = !copyToPhoneClock(context, next) }
+        }
+        Line(
+            "التشغيل المجدول", icon = Icons.Clock,
+            detail = "إن وجدته في إعدادات هاتفك فاضبطه قبل المنبه بدقائق، وسيرن التطبيق بعد التشغيل دون فتح القفل"
+        )
+    }
+}
+
+/** Choices that are easier seen than named, three in a row. One that is left over gets a row to itself. */
+@Composable
+private fun <T> Tiles(options: List<T>, chosen: T, onChoose: (T) -> Unit, title: (T) -> String, picture: @Composable BoxScope.(T) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    options.chunked(3).forEach { row ->
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), Arrangement.spacedBy(4.dp)) {
+            row.forEach { option ->
+                val on = option == chosen
+                val ring by animateColorAsState(if (on) colors.primary else colors.primary.copy(alpha = 0f), tween(200), label = "ring")
+                Column(
+                    Modifier.weight(1f).selectable(on, null, Give(MaterialTheme.shapes.large, colors.primary), role = Role.RadioButton) { onChoose(option) }.padding(4.dp),
+                    Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        Modifier.fillMaxWidth().aspectRatio(if (row.size == 1) 3.2f else 1f).border(2.dp, ring, MaterialTheme.shapes.large).padding(5.dp)
+                            .clip(MaterialTheme.shapes.medium).clearAndSetSemantics { },
+                        Alignment.Center
+                    ) { picture(option) }
+                    Text(title(option), style = MaterialTheme.typography.labelMedium, color = if (on) colors.onSurface else colors.onSurfaceVariant)
+                }
+            }
+        }
     }
 }
 

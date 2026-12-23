@@ -70,9 +70,11 @@ import com.example.alarm.RingingProblem
 import com.example.alarm.fix
 import com.example.alarm.ringingProblems
 import com.example.data.local.AlarmEntity
+import com.example.data.local.PrayerPlace
 import com.example.data.local.SoundPreset
 import com.example.data.local.UserPrefsState
 import com.example.ui.components.Group
+import com.example.ui.components.PlaceSheet
 import com.example.ui.components.Reveal
 import com.example.ui.components.Spot
 import com.example.ui.components.rememberNow
@@ -88,6 +90,7 @@ import com.example.ui.screens.ProblemLine
 import com.example.ui.screens.SettingsPage
 import com.example.ui.screens.SleepPage
 import com.example.ui.screens.StatsPage
+import com.example.ui.theme.Ground
 import com.example.ui.theme.Settle
 import com.example.ui.theme.isDark
 import kotlinx.coroutines.launch
@@ -131,6 +134,9 @@ fun MainScreen(
     val overlay = rememberReveal(OverlaySaver)
     val snackbar = remember { SnackbarHostState() }
     var problems by remember { mutableStateOf(emptyList<RingingProblem>()) }
+    val place by viewModel.prayerPlace.collectAsStateWithLifecycle()
+    /** An alarm that follows Fajr, added before the app knows where that is. */
+    var waitsForPlace by rememberSaveable { mutableStateOf<AlarmEntity?>(null) }
 
     LifecycleResumeEffect(Unit) {
         problems = ringingProblems(context)
@@ -154,10 +160,14 @@ fun MainScreen(
         }
     }
 
-    fun sayWhen(alarm: AlarmEntity) =
-        say("يرن " + AlarmScheduler.formatRemainingTimeAr(AlarmScheduler.computeNextTriggerMillis(alarm)))
+    fun sayWhen(alarm: AlarmEntity, at: PrayerPlace? = place) =
+        say("يرن " + AlarmScheduler.formatRemainingTimeAr(AlarmScheduler.computeNextTriggerMillis(alarm, place = at)))
 
     fun save(alarm: AlarmEntity) {
+        if (alarm.fajrOffset != null && place == null) {
+            waitsForPlace = alarm
+            return
+        }
         viewModel.saveAlarm(alarm)
         sayWhen(alarm)
     }
@@ -205,7 +215,8 @@ fun MainScreen(
         )
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        Ground(Modifier.fillMaxSize(), covered = { overlay.amount == 1f })
         val wide = maxWidth >= 600.dp
         Row(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).graphicsLayer {
@@ -231,7 +242,7 @@ fun MainScreen(
                     ) { page ->
                         pages.SaveableStateProvider(page) {
                             when (page) {
-                                Tab.ALARMS -> AlarmsPage(alarms, now, actions) {
+                                Tab.ALARMS -> AlarmsPage(alarms, now, place, actions) {
                                     problems.firstOrNull()?.let { problem ->
                                         Group(null, Modifier.padding(bottom = 16.dp)) {
                                             ProblemLine(problem) {
@@ -252,7 +263,7 @@ fun MainScreen(
                                     onNightstand = actions.nightstand
                                 )
                                 Tab.STATS -> StatsPage(viewModel)
-                                Tab.SETTINGS -> SettingsPage(viewModel, prefs, problems) { problems = ringingProblems(context) }
+                                Tab.SETTINGS -> SettingsPage(viewModel, prefs, now, place, problems) { problems = ringingProblems(context) }
                             }
                         }
                     }
@@ -274,11 +285,25 @@ fun MainScreen(
                     val initial = remember(page, alarms != null) {
                         if (page.alarmId == 0L) newAlarm() else alarms?.firstOrNull { it.id == page.alarmId }
                     }
-                    if (initial != null) EditorScreen(initial, now, actions, onSave = { save(it); overlay.close() }, onClose = overlay::close)
+                    Ground(Modifier.fillMaxSize())
+                    if (initial != null) {
+                        EditorScreen(
+                            initial, now, place, actions,
+                            onPlace = viewModel::setPrayerPlace, onSave = { save(it); overlay.close() }, onClose = overlay::close
+                        )
+                    }
                 }
                 Overlay.Nightstand -> NightstandScreen(alarms.orEmpty(), overlay::close)
             }
         }
+    }
+
+    waitsForPlace?.let { alarm ->
+        PlaceSheet(place, {
+            viewModel.setPrayerPlace(it)
+            viewModel.saveAlarm(alarm)
+            sayWhen(alarm, it)
+        }) { waitsForPlace = null }
     }
 }
 

@@ -20,6 +20,7 @@ import com.example.ui.AlarmViewModel
 import com.example.ui.AppRequest
 import com.example.ui.MainScreen
 import com.example.ui.theme.FajrAlarmTheme
+import com.example.ui.theme.Motion
 import com.example.ui.theme.isDark
 import com.example.update.AppUpdater
 
@@ -38,14 +39,15 @@ class MainActivity : ComponentActivity() {
             (application as FajrAlarmApplication).container.rescheduleAlarms()
         }
 
-        setContent {
+        setContent(Motion.recomposer(this)) {
             val viewModel: AlarmViewModel = viewModel(factory = AlarmViewModel.Factory)
             // Nothing is drawn until the chosen theme is known, so it never flashes the other one.
             val prefs = viewModel.userPrefs.collectAsStateWithLifecycle().value ?: return@setContent
             LaunchedEffect(prefs.autoUpdatesEnabled) {
                 if (prefs.autoUpdatesEnabled) AppUpdater.schedule(applicationContext) else AppUpdater.cancel(applicationContext)
             }
-            FajrAlarmTheme(darkTheme = prefs.themeMode.isDark()) {
+            Motion.enabled = prefs.animationsEnabled
+            FajrAlarmTheme(prefs.themeMode.isDark(), prefs.look, prefs.clockFace) {
                 MainScreen(viewModel, prefs, request) { request = null }
             }
         }

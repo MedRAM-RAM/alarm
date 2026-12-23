@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.HorizontalDivider
@@ -56,10 +55,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alarm.AlarmScheduler
 import com.example.data.local.AlarmEntity
+import com.example.data.local.ClockFace
 import com.example.data.local.DismissMethod
+import com.example.data.local.PrayerPlace
 import com.example.data.local.RepeatDays
 import com.example.data.local.SoundPreset
 import com.example.ui.AlarmListFilter
+import com.example.ui.components.AnalogClock
 import com.example.ui.components.Choice
 import com.example.ui.components.DAY_TICKS
 import com.example.ui.components.Dates
@@ -77,12 +79,14 @@ import com.example.ui.components.appear
 import com.example.ui.components.dayTurn
 import com.example.ui.components.fadeBelow
 import com.example.ui.components.hourOfDay
+import com.example.ui.components.offsetText
 import com.example.ui.components.pageWidth
 import com.example.ui.components.spot
 import com.example.ui.components.tap
 import com.example.ui.filteredBy
 import com.example.ui.icons.Icons
 import com.example.ui.theme.Give
+import com.example.ui.theme.LocalClockFace
 import com.example.ui.theme.Settle
 import com.example.ui.theme.clockStyle
 
@@ -104,7 +108,7 @@ class AlarmActions(
 /** One tap away from a first alarm. */
 private val STARTERS = listOf(
     AlarmEntity(
-        hour = 5, minute = 0, label = "صلاة الفجر", repeatDaysBitmask = RepeatDays.EVERY_DAY,
+        hour = 5, minute = 0, label = "صلاة الفجر", repeatDaysBitmask = RepeatDays.EVERY_DAY, fajrOffset = 0,
         dismissMethod = DismissMethod.WORD.name, soundPreset = SoundPreset.GENTLE_DAWN.name
     ),
     AlarmEntity(
@@ -120,14 +124,14 @@ private val STARTERS = listOf(
 private const val DAY = 86_400_000L
 
 @Composable
-fun AlarmsPage(alarms: List<AlarmEntity>?, now: Long, actions: AlarmActions, warning: @Composable () -> Unit = {}) {
+fun AlarmsPage(alarms: List<AlarmEntity>?, now: Long, place: PrayerPlace?, actions: AlarmActions, warning: @Composable () -> Unit = {}) {
     val list = rememberLazyListState()
     var filter by rememberSaveable { mutableStateOf(AlarmListFilter.ALL) }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val ring = minOf(maxWidth - 64.dp, maxHeight * .46f, 340.dp)
         LazyColumn(
-            Modifier.fillMaxSize().fadeBelow(MaterialTheme.colorScheme.background) { if (list.canScrollForward) 1f else 0f },
+            Modifier.fillMaxSize().fadeBelow { if (list.canScrollForward) 1f else 0f },
             list, contentPadding = PaddingValues(bottom = 32.dp), horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (alarms == null) return@LazyColumn
@@ -145,7 +149,7 @@ fun AlarmsPage(alarms: List<AlarmEntity>?, now: Long, actions: AlarmActions, war
             }
             if (alarms.isEmpty()) {
                 itemsIndexed(STARTERS, key = { i, _ -> "starter$i" }, contentType = { _, _ -> "starter" }) { i, starter ->
-                    Starter(starter, Modifier.animateItem().pageWidth().appear(i + 2)) { actions.add(starter) }
+                    Starter(starter, now, place, Modifier.animateItem().pageWidth().appear(i + 2)) { actions.add(starter) }
                 }
             }
             itemsIndexed(alarms.filteredBy(filter), key = { _, it -> it.id }, contentType = { _, _ -> "alarm" }) { i, alarm ->
@@ -189,31 +193,42 @@ private fun Head(
             if (alarms.isNotEmpty()) ListMenu(alarms, filter, onFilter, actions)
         }
         val hour = hourOfDay(now)
-        val labels = ring > 240.dp
-        TickRing(
+        // Hands need the middle for themselves, so the next alarm is written below them.
+        val withHands = LocalClockFace.current == ClockFace.HANDS
+        val labels = ring > 240.dp && !withHands
+        val at = next?.second ?: now
+        val (time, period) = AlarmScheduler.formatTime12Hour(at)
+        val written = @Composable {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                // On a small dial the digits make room for the names of the quarters beside them.
+                val digits = with(LocalDensity.current) { (if (withHands) 40.dp else if (labels) (ring - 100.dp) * .315f else ring * .225f).toSp() }
+                RollingText(time, clockStyle(digits), MaterialTheme.colorScheme.onBackground, description = "$time $period")
+                AnimatedContent(
+                    if (next == null) "الآن" else listOf(Dates.halfDay(at, now), if (labels || withHands) next.first.label else "").filter { it.isNotBlank() }.joinToString(" · "),
+                    transitionSpec = { fadeIn(tween(260, 80)) togetherWith fadeOut(tween(120)) }, label = "when"
+                ) {
+                    Text(
+                        it, Modifier.widthIn(max = ring * if (withHands) 1f else .58f), style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+        val middle = Modifier.align(Alignment.CenterHorizontally).padding(top = 24.dp, bottom = 20.dp)
+        if (withHands) {
+            Column(middle.appear(1), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
+                AnalogClock(now, next?.second, Modifier.size(ring * .82f))
+                written()
+            }
+        } else TickRing(
             DAY_TICKS, dayTurn(hour), if (next == null) 0f else ((next.second - now) / DAY.toFloat()).coerceIn(0f, 1f),
-            Modifier.align(Alignment.CenterHorizontally).padding(top = 24.dp, bottom = 20.dp).size(ring).appear(1),
+            middle.size(ring).appear(1),
             dots = remember(alarms, next) {
                 alarms.filter { it.isEnabled && it.id != next?.first?.id }.map { dayTurn(it.hour + it.minute / 60f) }
             },
             dayLabels = labels
         ) {
-            val at = next?.second ?: now
-            val (time, period) = AlarmScheduler.formatTime12Hour(at)
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                // On a small dial the digits make room for the names of the quarters beside them.
-                val digits = with(LocalDensity.current) { (if (labels) (ring - 100.dp) * .315f else ring * .225f).toSp() }
-                RollingText(time, clockStyle(digits), MaterialTheme.colorScheme.onBackground, description = "$time $period")
-                AnimatedContent(
-                    if (next == null) "الآن" else listOf(Dates.halfDay(at, now), if (labels) next.first.label else "").filter { it.isNotBlank() }.joinToString(" · "),
-                    transitionSpec = { fadeIn(tween(260, 80)) togetherWith fadeOut(tween(120)) }, label = "when"
-                ) {
-                    Text(
-                        it, Modifier.widthIn(max = ring * .58f), style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
+            written()
         }
     }
 }
@@ -252,13 +267,11 @@ private fun AlarmRow(alarm: AlarmEntity, now: Long, actions: AlarmActions) {
     val live by animateFloatAsState(if (alarm.isEnabled || snoozed) 1f else .65f, tween(300), label = "live")
     val (time, period) = AlarmScheduler.formatTime12Hour(alarm.hour, alarm.minute)
     // Marks the alarm its open menu belongs to.
-    val plate by animateColorAsState(if (menu) colors.surfaceContainer else colors.background, tween(200), label = "plate")
+    val plate by animateColorAsState(if (menu) colors.surfaceContainer else colors.surfaceContainer.copy(alpha = 0f), tween(200), label = "plate")
 
     Box(Modifier.spot(spot)) {
         Column(
             Modifier
-                // Opaque, so the bin under it only shows once the row is pulled away.
-                .background(colors.background)
                 .background(plate, MaterialTheme.shapes.large)
                 .combinedClickable(
                     null, Give(MaterialTheme.shapes.large, colors.onSurface, row = true), role = Role.Button,
@@ -273,7 +286,9 @@ private fun AlarmRow(alarm: AlarmEntity, now: Long, actions: AlarmActions) {
                 Column(Modifier.weight(1f).graphicsLayer { alpha = live }) {
                     TimeText(time, period)
                     Text(
-                        listOf(alarm.label.ifBlank { alarm.getDismissMethodEnum().titleAr }, daysOf(alarm, now)).joinToString(" · "),
+                        listOfNotNull(
+                            alarm.label.ifBlank { alarm.getDismissMethodEnum().titleAr }, alarm.fajrOffset?.let(::offsetText), daysOf(alarm, now)
+                        ).joinToString(" · "),
                         style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -328,16 +343,21 @@ fun AlarmMenu(alarm: AlarmEntity, open: Boolean, onDismiss: () -> Unit, actions:
     }
 
 @Composable
-private fun Starter(alarm: AlarmEntity, modifier: Modifier, onAdd: () -> Unit) {
-    val (time, period) = AlarmScheduler.formatTime12Hour(alarm.hour, alarm.minute)
+private fun Starter(alarm: AlarmEntity, now: Long, place: PrayerPlace?, modifier: Modifier, onAdd: () -> Unit) {
+    val (time, period) = AlarmScheduler.formatTime12Hour(AlarmScheduler.computeNextTriggerMillis(alarm, now, place))
     Row(
         modifier.padding(horizontal = 12.dp).tap(MaterialTheme.shapes.large, label = "إضافة", onClick = onAdd).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
-            TimeText(time, period)
+            // Its time is known once the app knows the place.
+            if (alarm.fajrOffset != null && place == null) {
+                Text("صلاة الفجر", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground)
+            } else {
+                TimeText(time, period)
+            }
             Text(
-                "${alarm.label} · ${RepeatDays.formatDaysSummary(alarm.repeatDaysBitmask).substringBefore(" (")}",
+                "${if (alarm.fajrOffset != null) "حسب مواقيت الصلاة" else alarm.label} · ${RepeatDays.formatDaysSummary(alarm.repeatDaysBitmask).substringBefore(" (")}",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }

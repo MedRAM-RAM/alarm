@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
+import android.os.UserManager
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -29,6 +30,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -149,6 +151,7 @@ class AlarmRingingService : Service() {
         tonePlayer.play(ringing.alarm.getSoundPresetEnum(), volume = 0f)
         ringJob?.cancel()
         ringJob = scope.launch {
+            launch { keepBuzzingWatch(ringing) }
             keepRinging(ringing.alarm)
             giveUp(ringing)
         }
@@ -169,7 +172,7 @@ class AlarmRingingService : Service() {
         while (true) {
             val now = SystemClock.elapsedRealtime()
             if (now - start > RING_LIMIT_MILLIS) return
-            val solving = now - lastActivity < SOLVING_WINDOW_MILLIS
+            val solving = isSolving()
             val inCall = audioManager.mode == AudioManager.MODE_IN_CALL ||
                 audioManager.mode == AudioManager.MODE_IN_COMMUNICATION
             val risen = if (alarm.gradualVolume) 0.08f + 0.92f * (now - start) / RISE_MILLIS else 1f
@@ -181,6 +184,20 @@ class AlarmRingingService : Service() {
                 if (vibrating) vibrate() else vibrator.cancel()
             }
             delay(200L)
+        }
+    }
+
+    private fun isSolving() = SystemClock.elapsedRealtime() - lastActivity < SOLVING_WINDOW_MILLIS
+
+    /** One buzz is easily slept through, so the watch gets another for as long as nobody is solving. */
+    private suspend fun keepBuzzingWatch(ringing: Ringing) {
+        // Until the first unlock neither the settings nor the watch's own app can be reached.
+        if (!getSystemService(UserManager::class.java).isUserUnlocked) return
+        val wanted = runCatching { container.userPreferencesRepository.userPrefs.first().watchAlertsEnabled }.getOrDefault(false)
+        var times = 0
+        while (wanted) {
+            if (!isSolving()) AlarmNotifications.buzzWatch(this, ringing, ++times)
+            delay(WATCH_PAUSE_MILLIS)
         }
     }
 
@@ -209,6 +226,7 @@ class AlarmRingingService : Service() {
         ringJob = null
         tonePlayer.stop()
         vibrator.cancel()
+        AlarmNotifications.calmWatch(this)
         abandonAudioFocus()
     }
 
@@ -268,6 +286,7 @@ class AlarmRingingService : Service() {
         private const val RING_LIMIT_MILLIS = 10 * 60_000L
         private const val RISE_MILLIS = 45_000f
         private const val SOLVING_WINDOW_MILLIS = 8_000L
+        private const val WATCH_PAUSE_MILLIS = 10_000L
 
         // An "unlimited snoozes" alarm left in an empty house must not ring all day.
         private const val MAX_UNATTENDED_SNOOZES = 3

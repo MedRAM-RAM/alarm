@@ -18,8 +18,38 @@ enum class ThemeMode(val titleAr: String) {
     DARK("داكن")
 }
 
+/**
+ * The colours of the app, each in light and in dark. All but the first three have lights drifting behind the pages,
+ * and those of the last one never stop changing colour.
+ */
+enum class Look(val titleAr: String) {
+    MONO("أحادي"),
+    PURE("خالص"),
+    SAND("رملي"),
+    DAWN("فجر"),
+    SUNSET("غروب"),
+    ROSE("ورد"),
+    SEA("بحر"),
+    AURORA("شفق"),
+    OASIS("واحة"),
+    SPECTRUM("طيف")
+}
+
+enum class ClockFace(val titleAr: String) {
+    TICKS("شرطات"),
+    DOTS("نقاط"),
+    ARC("قوس"),
+    RAYS("أشعة"),
+    SQUARE("مربع"),
+    HANDS("عقارب")
+}
+
 data class UserPrefsState(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val look: Look = Look.MONO,
+    val clockFace: ClockFace = ClockFace.TICKS,
+    val animationsEnabled: Boolean = true,
+    val watchAlertsEnabled: Boolean = false,
     val wordLanguage: String = "AR",
     val autoUpdatesEnabled: Boolean = true,
     val betaUpdatesEnabled: Boolean = false
@@ -31,6 +61,10 @@ class UserPreferencesRepository(private val context: Context) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         /** Written by versions before 1.1, which only knew dark and light. */
         val LEGACY_DARK_THEME = booleanPreferencesKey("dark_theme")
+        val LOOK = stringPreferencesKey("look")
+        val CLOCK_FACE = stringPreferencesKey("clock_face")
+        val ANIMATIONS_ENABLED = booleanPreferencesKey("animations_enabled")
+        val WATCH_ALERTS_ENABLED = booleanPreferencesKey("watch_alerts_enabled")
         val WORD_LANGUAGE = stringPreferencesKey("word_language")
         val AUTO_UPDATES_ENABLED = booleanPreferencesKey("auto_updates_enabled")
         val BETA_UPDATES_ENABLED = booleanPreferencesKey("beta_updates_enabled")
@@ -44,6 +78,10 @@ class UserPreferencesRepository(private val context: Context) {
                     false -> ThemeMode.LIGHT
                     null -> ThemeMode.SYSTEM
                 },
+            look = Look.entries.firstOrNull { it.name == prefs[Keys.LOOK] } ?: Look.MONO,
+            clockFace = ClockFace.entries.firstOrNull { it.name == prefs[Keys.CLOCK_FACE] } ?: ClockFace.TICKS,
+            animationsEnabled = prefs[Keys.ANIMATIONS_ENABLED] ?: true,
+            watchAlertsEnabled = prefs[Keys.WATCH_ALERTS_ENABLED] ?: false,
             wordLanguage = prefs[Keys.WORD_LANGUAGE] ?: "AR",
             autoUpdatesEnabled = prefs[Keys.AUTO_UPDATES_ENABLED] ?: true,
             betaUpdatesEnabled = prefs[Keys.BETA_UPDATES_ENABLED] ?: false
@@ -65,6 +103,22 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setThemeMode(mode: ThemeMode) {
         context.dataStore.edit { prefs -> prefs[Keys.THEME_MODE] = mode.name }
+    }
+
+    suspend fun setLook(look: Look) {
+        context.dataStore.edit { prefs -> prefs[Keys.LOOK] = look.name }
+    }
+
+    suspend fun setClockFace(face: ClockFace) {
+        context.dataStore.edit { prefs -> prefs[Keys.CLOCK_FACE] = face.name }
+    }
+
+    suspend fun setAnimationsEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs -> prefs[Keys.ANIMATIONS_ENABLED] = enabled }
+    }
+
+    suspend fun setWatchAlertsEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs -> prefs[Keys.WATCH_ALERTS_ENABLED] = enabled }
     }
 
     suspend fun setWordLanguage(lang: String) {

@@ -11,11 +11,15 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.example.data.local.ClockFace
+import com.example.data.local.Look
 import com.example.data.local.ThemeMode
 
 // Monochrome first: what can be pressed or is chosen is a solid plate in the text colour. `surfaceContainer` is
@@ -124,12 +128,25 @@ fun Raised(content: @Composable () -> Unit) {
     )
 }
 
+/** The face every dial is drawn with. */
+val LocalClockFace = staticCompositionLocalOf { ClockFace.TICKS }
+
 /** The interface is Arabic only, so it is right-to-left whatever the phone's language is. */
 @Composable
-fun FajrAlarmTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+fun FajrAlarmTheme(
+    darkTheme: Boolean,
+    look: Look = Look.MONO,
+    face: ClockFace = LocalClockFace.current,
+    content: @Composable () -> Unit
+) {
+    val tint = remember(look, darkTheme) { look.tint(darkTheme) }
+    CompositionLocalProvider(
+        LocalLayoutDirection provides LayoutDirection.Rtl,
+        LocalClockFace provides face,
+        LocalTint provides tint
+    ) {
         MaterialTheme(
-            colorScheme = if (darkTheme) DarkScheme else LightScheme,
+            colorScheme = remember(tint, darkTheme) { (if (darkTheme) DarkScheme else LightScheme).let { tint?.applyTo(it) ?: it } },
             typography = FajrTypography,
             shapes = FajrShapes
         ) {

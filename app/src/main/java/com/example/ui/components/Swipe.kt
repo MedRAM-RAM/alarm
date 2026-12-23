@@ -17,6 +17,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
@@ -44,7 +46,11 @@ fun SwipeToDelete(onDelete: () -> Unit, modifier: Modifier = Modifier, content: 
         Box(
             Modifier
                 .matchParentSize()
-                .graphicsLayer { alpha = if (offset.value == 0f) 0f else 1f }
+                // Only where the row has been pulled away: the row itself lets its ground through.
+                .drawWithContent {
+                    val at = offset.value
+                    if (at != 0f) clipRect(left = if (at > 0f) 0f else size.width + at, right = if (at > 0f) at else size.width) { this@drawWithContent.drawContent() }
+                }
                 .clip(MaterialTheme.shapes.large)
                 .background(colors.error.copy(alpha = .14f))
         ) {

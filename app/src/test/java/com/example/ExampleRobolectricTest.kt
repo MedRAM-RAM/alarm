@@ -17,6 +17,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowBuild
@@ -26,10 +27,11 @@ import org.robolectric.shadows.ShadowBuild
 class ExampleRobolectricTest {
 
     @Test
-    fun `read string from context`() {
+    fun nameFollowsThePhonesLanguage() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val appName = context.getString(R.string.app_name)
-        assertEquals("منبه فجر", appName)
+        assertEquals("Fajr", context.getString(R.string.app_name))
+        RuntimeEnvironment.setQualifiers("ar-rSA")
+        assertEquals("فجر", context.getString(R.string.app_name))
     }
 
     @Test
