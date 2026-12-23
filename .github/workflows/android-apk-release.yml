@@ -46,16 +46,9 @@ jobs:
           yes | "$SDKMANAGER" --licenses
           "$SDKMANAGER" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
-      - name: Prepare stable OTA signing key
-        env:
-          OTA_SIGNING_KEYSTORE_BASE64: ${{ secrets.OTA_SIGNING_KEYSTORE_BASE64 }}
-        run: |
-          if [ -z "$OTA_SIGNING_KEYSTORE_BASE64" ]; then
-            echo "::error::Add the OTA_SIGNING_KEYSTORE_BASE64 repository secret before publishing an OTA-capable APK."
-            exit 1
-          fi
-          printf '%s' "$OTA_SIGNING_KEYSTORE_BASE64" | base64 --decode > debug.keystore
-          keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey
+      # Gradle signs what it builds with this one, and the signing step below replaces that signature.
+      - name: Prepare a throwaway build key
+        run: keytool -genkeypair -keystore debug.keystore -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 1 -storepass android -keypass android -dname "CN=Build only"
 
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
@@ -76,21 +69,32 @@ jobs:
         run: ./gradlew --no-daemon --stacktrace assembleOta
 
       # The key is only given to this step, not to the build and its plugins.
-      - name: Sign with the Aurel key
+      - name: Sign with the key of Aurel Player and Aurel Server
         env:
           AURELSERVER_KEYSTORE_BASE64: ${{ secrets.AURELSERVER_KEYSTORE_BASE64 }}
           AURELSERVER_KEY_ALIAS: ${{ secrets.AURELSERVER_KEY_ALIAS }}
           AURELSERVER_KEYSTORE_PASSWORD: ${{ secrets.AURELSERVER_KEYSTORE_PASSWORD }}
           AURELSERVER_KEY_PASSWORD: ${{ secrets.AURELSERVER_KEY_PASSWORD }}
+          # What Aurel Server pins as its player's certificate (gateway/PlayerLinkActivity.kt); it is public.
+          AUREL_CERT_SHA256: 345506c510e3e7c88c16c550b813d9f6265d1b300c556d5b4714ea14c20c5d69
         run: |
           if [ -z "$AURELSERVER_KEYSTORE_BASE64" ]; then
             echo "::error::Add the four AURELSERVER_* repository secrets: releases are signed with Aurel Server's key."
             exit 1
           fi
-          export AURELSERVER_KEYSTORE_PATH="$RUNNER_TEMP/aurel.jks"
-          trap 'rm -f "$AURELSERVER_KEYSTORE_PATH"' EXIT
-          echo "$AURELSERVER_KEYSTORE_BASE64" | base64 --decode > "$AURELSERVER_KEYSTORE_PATH"
-          bash .github/sign-with-aurel-key.sh app/build/outputs/apk/ota/app-ota.apk
+          key="$RUNNER_TEMP/aurel.jks"
+          trap 'rm -f "$key"' EXIT
+          echo "$AURELSERVER_KEYSTORE_BASE64" | base64 --decode > "$key"
+          apksigner="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          apk=app/build/outputs/apk/ota/app-ota.apk
+          "$apksigner" sign --ks "$key" --ks-key-alias "$AURELSERVER_KEY_ALIAS" \
+            --ks-pass env:AURELSERVER_KEYSTORE_PASSWORD --key-pass env:AURELSERVER_KEY_PASSWORD "$apk"
+          seen="$("$apksigner" verify --print-certs "$apk")"
+          echo "$seen" | grep SHA-256
+          if ! grep -qi "$AUREL_CERT_SHA256" <<< "$seen"; then
+            echo "::error::This is not the certificate of Aurel Server: check the AURELSERVER_* secrets."
+            exit 1
+          fi
 
       - name: Name APK after its version
         run: |

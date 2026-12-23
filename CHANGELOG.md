@@ -10,7 +10,7 @@
 - Smartwatches of any make can buzz with the alarm, and snooze it where the watch shows buttons
 - For a phone that is switched off: it can start itself for the next alarm where it has Qualcomm's power-off alarm service, and any alarm can be copied to the phone's own clock
 - New icon: a dome that is also a bell
-- Signed with the same key as Aurel Player and Aurel Server (from Android 13 up); installs over 1.1.0 as a normal update
+- Signed with the same key as Aurel Player and Aurel Server. Android will not install it over 1.1.0: delete the old app first, then set your alarms again
 
 ## 1.1.0
 
