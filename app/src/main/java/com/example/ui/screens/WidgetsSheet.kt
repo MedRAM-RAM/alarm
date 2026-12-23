@@ -87,7 +87,7 @@ internal fun WidgetsSheet(
         val night = LocalConfiguration.current.uiMode
         val content = remember(alarms, place, prefs, now / 60_000, night) { WidgetContent(context, alarms.orEmpty(), place, prefs) }
         AndroidView(
-            { Preview(it) }, Modifier.size(kind.width.dp, kind.height.dp).clearAndSetSemantics { contentDescription = "معاينة ${kind.titleAr}" }
+            { Preview(it) }, Modifier.padding(horizontal = 12.dp).size(kind.width.dp, kind.height.dp).clearAndSetSemantics { contentDescription = "معاينة ${kind.titleAr}" }
         ) { it.show(content, kind) }
     }
     if (kind == WidgetKind.FAJR && place == null) OpenLine(Icons.Pin, "مكان الصلاة", "حدده ليظهر وقت الفجر", onPlace)

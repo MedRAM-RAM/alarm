@@ -2,6 +2,7 @@ package com.example
 
 import android.app.Application
 import android.content.res.Configuration
+import android.os.UserManager
 import com.example.alarm.AlarmNotifications
 import com.example.alarm.AlarmScheduler
 import com.example.alarm.PhoneStarter
@@ -59,10 +60,10 @@ class AppContainer(private val application: Application) {
     /** The widgets wear the look and the clock face of the app. */
     fun dressWidgets() {
         scope.launch {
+            // Read before the first unlock, the settings would seem to be empty and stay so.
+            while (!application.getSystemService(UserManager::class.java).isUserUnlocked) delay(60_000)
             userPreferencesRepository.userPrefs
                 .map { listOf(it.look, it.clockFace, it.widgetLook, it.widgetTheme, it.widgetGround) }
-                // As above: not before the first unlock.
-                .retry { delay(60_000); true }
                 .distinctUntilChanged()
                 .drop(1)
                 .collect { AlarmWidgets.update(application) }

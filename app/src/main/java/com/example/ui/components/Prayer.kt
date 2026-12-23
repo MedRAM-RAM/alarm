@@ -118,21 +118,21 @@ fun PlaceSheet(chosen: PrayerPlace?, onChoose: (PrayerPlace) -> Unit, onDismiss:
     val list = rememberLazyListState()
     LaunchedEffect(found) { list.scrollToItem(0) }
     LazyColumn(Modifier.fillMaxWidth().height(360.dp).fadeBelow { if (list.canScrollForward) 1f else 0f }, list) {
-        val (cities, matches) = found ?: return@LazyColumn
+        val (cities, matches) = found ?: return@LazyColumn item { Note("يجهّز قائمة المدن") }
         items(matches) { city ->
             ChoiceLine(
                 city.name, city.latitude == chosen?.latitude && city.longitude == chosen.longitude, { choose(city.place) },
                 detail = listOfNotNull(cities.countryOf(city), city.region).joinToString(" · ")
             )
         }
-        if (matches.isEmpty()) item {
-            Text(
-                "ليست في القائمة. جرّب اسمها بالحروف اللاتينية أو استخدم موقعك", Modifier.padding(12.dp),
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        if (matches.isEmpty()) item { Note("ليست في القائمة. جرّب اسمها بالحروف اللاتينية أو استخدم موقعك") }
     }
 }
+
+@Composable
+private fun Note(text: String) = Text(
+    text, Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
+)
 
 /** Each way of working Fajr out, with the time it gives, to compare with the mosque nearby. */
 @Composable
