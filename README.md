@@ -58,8 +58,8 @@
 - كل دفع إلى أي فرع يُدمج تلقائياً في `main`، وكل تحديث على `main` ينشر APK في GitHub Releases باسم الإصدار المكتوب في `app/build.gradle.kts`. لحفظ عمل دون نشره أضف `[skip ci]` إلى رسالة الـ commit.
 - يفحص التطبيق الإصدارات مرتين يومياً ويحمّل الجديد عبر Wi-Fi فقط، ثم يعرض إشعاراً لتثبيته. الفحص اليدوي في الإعدادات يعمل على أي شبكة.
 - الإصدارات المستقرة هي الافتراضية، والتجريبية (`1.3.0-beta.1`) اختيارية من الإعدادات.
-- الإصدارات المنشورة موقّعة بمفتاح Aurel Server نفسه الذي يوقّع Aurel Player. يقرأه النشر من أربعة Secrets هي `AURELSERVER_KEYSTORE_BASE64` و`AURELSERVER_KEY_ALIAS` و`AURELSERVER_KEYSTORE_PASSWORD` و`AURELSERVER_KEY_PASSWORD`، ويفشل إن غابت.
-- المثبَّت بالمفتاح القديم يقبل التحديث دون حذف لأن APK يحمل إقرار المفتاح القديم بخلَفه، لذلك يبقى `OTA_SIGNING_KEYSTORE_BASE64` (مع alias `androiddebugkey` وكلمة مرور `android`) مطلوباً في كل إصدار. التبديل يسري من Android 13، وما قبله يبقى على المفتاح القديم.
+- الإصدارات موقّعة بمفتاح Aurel Server نفسه الذي يوقّع Aurel Player. يقرأه النشر من أربعة Secrets هي `AURELSERVER_KEYSTORE_BASE64` و`AURELSERVER_KEY_ALIAS` و`AURELSERVER_KEYSTORE_PASSWORD` و`AURELSERVER_KEY_PASSWORD`، ويفشل إن غابت.
+- من ثبّت 1.1.0 أو أقدم يحذفه ثم يثبّت من جديد ويعيد ضبط منبهاته، لأن Android لا يحدّث تطبيقاً تغيّر توقيعه.
 
 ## التراخيص
 
