@@ -18,6 +18,7 @@ import com.example.data.local.ThemeMode
 import com.example.data.local.UserPreferencesRepository
 import com.example.data.local.UserPrefsState
 import com.example.data.local.WakeHistoryEntity
+import com.example.data.local.WidgetGround
 import com.example.update.AppUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -154,6 +155,12 @@ class AlarmViewModel(
     fun setLook(look: Look) = launch { userPrefsRepo.setLook(look) }
 
     fun setClockFace(face: ClockFace) = launch { userPrefsRepo.setClockFace(face) }
+
+    fun setWidgetLook(look: Look?) = launch { userPrefsRepo.setWidgetLook(look) }
+
+    fun setWidgetTheme(mode: ThemeMode) = launch { userPrefsRepo.setWidgetTheme(mode) }
+
+    fun setWidgetGround(ground: WidgetGround) = launch { userPrefsRepo.setWidgetGround(ground) }
 
     fun setAnimationsEnabled(enabled: Boolean) = launch { userPrefsRepo.setAnimationsEnabled(enabled) }
 

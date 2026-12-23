@@ -9,7 +9,7 @@ import com.example.alarm.AlarmScheduler
 import com.example.data.local.AlarmEntity
 import com.example.data.local.AlarmRepository
 import com.example.data.local.AppDatabase
-import com.example.data.local.City
+import com.example.data.local.PrayerPlace
 import com.example.data.local.PrayerPlaceStore
 import com.example.data.local.RepeatDays
 import kotlinx.coroutines.flow.first
@@ -102,7 +102,7 @@ class AlarmRepositoryTest {
     }
 
     @Test fun fajrAlarmMovesWithThePlaceAndTheDay() = runBlocking {
-        val riyadh = City.all.first { it.name == "الرياض" }.place
+        val riyadh = PrayerPlace("الرياض", 24.69, 46.72, "SA", correction = 2)
         val id = alarms.saveAlarm(AlarmEntity(hour = 5, minute = 0, repeatDaysBitmask = RepeatDays.EVERY_DAY, fajrOffset = -10))
         alarms.setPrayerPlace(riyadh)
         val now = System.currentTimeMillis()
@@ -120,7 +120,7 @@ class AlarmRepositoryTest {
         alarms.clearSkipNext(id)
         assertEquals(alarm.nextTriggerMillis, stored(id).nextTriggerMillis)
 
-        alarms.setPrayerPlace(City.all.first { it.name == "الرباط" }.place)
+        alarms.setPrayerPlace(PrayerPlace("الرباط", 34.01, -6.83, "MA"))
         assertTrue(stored(id).nextTriggerMillis != alarm.nextTriggerMillis)
     }
 

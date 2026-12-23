@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The dial with hands, which the phone itself moves. Its pictures can be exchanged from Android 12 on. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@android:id/background"
+    style="@style/Widget.Alarm"
+    tools:targetApi="31">
+
+    <ImageView
+        android:id="@+id/ground"
+        style="@style/Widget.Alarm.Ground" />
+
+    <AnalogClock
+        android:id="@+id/dial"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:layout_margin="8dp" />
+</FrameLayout>

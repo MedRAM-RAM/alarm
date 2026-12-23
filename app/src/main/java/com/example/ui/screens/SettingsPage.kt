@@ -66,6 +66,7 @@ import com.example.data.local.UserPrefsState
 import com.example.ui.AlarmViewModel
 import com.example.ui.components.AnalogClock
 import com.example.ui.components.ChoiceLine
+import com.example.ui.components.CorrectionSheet
 import com.example.ui.components.Dates
 import com.example.ui.components.Group
 import com.example.ui.components.Line
@@ -80,6 +81,7 @@ import com.example.ui.components.Sheet
 import com.example.ui.components.SwitchLine
 import com.example.ui.components.TickRing
 import com.example.ui.components.appear
+import com.example.ui.components.correctionText
 import com.example.ui.components.fajrText
 import com.example.ui.icons.Icons
 import com.example.ui.theme.FajrAlarmTheme
@@ -91,8 +93,9 @@ import com.example.ui.theme.positive
 import com.example.ui.theme.unlit
 import com.example.update.AppUpdater
 import com.example.update.UpdateUiState
+import com.example.widget.AlarmWidgets
 
-private enum class Setting { PHONE_OFF, LOOK, FACE, PLACE, METHOD, WORDS }
+private enum class Setting { PHONE_OFF, LOOK, FACE, WIDGETS, PLACE, METHOD, CORRECTION, WORDS }
 
 private val WORD_LANGUAGES = mapOf("AR" to "عربية", "EN" to "إنجليزية")
 
@@ -127,11 +130,17 @@ fun SettingsPage(
             Group("الشكل", Modifier.appear(3)) {
                 OpenLine(Icons.Palette, "المظهر", "${prefs.look.titleAr} · ${prefs.themeMode.titleAr}") { choosing = Setting.LOOK }
                 OpenLine(Icons.Clock, "شكل الساعة", prefs.clockFace.titleAr) { choosing = Setting.FACE }
+                val widgets by AlarmWidgets.onScreen.collectAsStateWithLifecycle()
+                OpenLine(
+                    Icons.Widgets, "الويدجت",
+                    if (widgets.isEmpty()) "أضفها إلى شاشتك واختر ألوانها" else "على شاشتك: " + widgets.joinToString("، ") { it.titleAr }
+                ) { choosing = Setting.WIDGETS }
                 SwitchLine(Icons.Wind, "الحركات", "انتقالات الصفحات وحركة الألوان والعقارب", prefs.animationsEnabled, onChange = viewModel::setAnimationsEnabled)
             }
             Group("مواقيت الفجر", Modifier.appear(4)) {
                 OpenLine(Icons.Pin, "مكان الصلاة", place?.let { "${it.name} · الفجر ${fajrText(it, now)}" } ?: "حدده ليرن المنبه مع الفجر") { choosing = Setting.PLACE }
                 if (place != null) OpenLine(Icons.Sunrise, "طريقة الحساب", place.method.titleAr) { choosing = Setting.METHOD }
+                if (place != null) OpenLine(Icons.Tune, "ضبط وقت الأذان", correctionText(place.correction)) { choosing = Setting.CORRECTION }
             }
             Group("التحديات", Modifier.appear(5)) {
                 OpenLine(Icons.Languages, "لغة الكلمات العشوائية", WORD_LANGUAGES[prefs.wordLanguage].orEmpty()) { choosing = Setting.WORDS }
@@ -148,7 +157,7 @@ fun SettingsPage(
                 )
             }
             Text(
-                "النغمات أصلية للتطبيق. الخطان IBM Plex Sans Arabic وInter برخصة OFL، والأيقونات Lucide برخصة ISC، ومواقع المدن من GeoNames برخصة CC BY 4.0",
+                "النغمات أصلية للتطبيق. الخطان IBM Plex Sans Arabic وInter برخصة OFL، والأيقونات Lucide برخصة ISC، وبيانات المدن من GeoNames برخصة CC BY 4.0 وWikidata",
                 Modifier.appear(7).padding(horizontal = 24.dp),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
             )
@@ -163,10 +172,7 @@ fun SettingsPage(
             Segmented(ThemeMode.entries, prefs.themeMode, viewModel::setThemeMode, Modifier.padding(12.dp)) { it.titleAr }
             val dark = prefs.themeMode.isDark()
             Tiles(Look.entries, prefs.look, viewModel::setLook, { it.titleAr }) { look ->
-                FajrAlarmTheme(dark, look, ClockFace.TICKS) {
-                    Ground(Modifier.fillMaxSize())
-                    TickRing(24, .5f, .4f, Modifier.fillMaxSize(.6f), length = 7.dp)
-                }
+                LookPicture(look, dark)
             }
         }
         Setting.FACE -> Sheet("شكل الساعة", { choosing = null }, done = true) {
@@ -177,8 +183,10 @@ fun SettingsPage(
                 else TickRing(36, .5f, .4f, dial, length = 7.dp, face = face)
             }
         }
+        Setting.WIDGETS -> WidgetsSheet(viewModel, prefs, place, now, onPlace = { choosing = Setting.PLACE }) { choosing = null }
         Setting.PLACE -> PlaceSheet(place, viewModel::setPrayerPlace) { choosing = null }
         Setting.METHOD -> place?.let { MethodSheet(it, now, viewModel::setPrayerPlace) { choosing = null } }
+        Setting.CORRECTION -> place?.let { CorrectionSheet(it, now, viewModel::setPrayerPlace) { choosing = null } }
         Setting.WORDS -> Sheet("لغة الكلمات العشوائية", { choosing = null }) { close ->
             WORD_LANGUAGES.forEach { (code, title) ->
                 ChoiceLine(title, code == prefs.wordLanguage, { viewModel.setWordLanguage(code); close() })
@@ -221,28 +229,41 @@ private fun PhoneOffSheet(starter: PhoneStarter, on: Boolean, next: AlarmEntity?
     }
 }
 
+@Composable
+internal fun LookPicture(look: Look, dark: Boolean) = FajrAlarmTheme(dark, look, ClockFace.TICKS) {
+    Box(Modifier.fillMaxSize(), Alignment.Center) {
+        Ground(Modifier.fillMaxSize())
+        TickRing(24, .5f, .4f, Modifier.fillMaxSize(.6f), length = 7.dp)
+    }
+}
+
 /** Choices that are easier seen than named, three in a row. One that is left over gets a row to itself. */
 @Composable
 private fun <T> Tiles(options: List<T>, chosen: T, onChoose: (T) -> Unit, title: (T) -> String, picture: @Composable BoxScope.(T) -> Unit) {
-    val colors = MaterialTheme.colorScheme
     options.chunked(3).forEach { row ->
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), Arrangement.spacedBy(4.dp)) {
             row.forEach { option ->
-                val on = option == chosen
-                val ring by animateColorAsState(if (on) colors.primary else colors.primary.copy(alpha = 0f), tween(200), label = "ring")
-                Column(
-                    Modifier.weight(1f).selectable(on, null, Give(MaterialTheme.shapes.large, colors.primary), role = Role.RadioButton) { onChoose(option) }.padding(4.dp),
-                    Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally
-                ) {
-                    Box(
-                        Modifier.fillMaxWidth().aspectRatio(if (row.size == 1) 3.2f else 1f).border(2.dp, ring, MaterialTheme.shapes.large).padding(5.dp)
-                            .clip(MaterialTheme.shapes.medium).clearAndSetSemantics { },
-                        Alignment.Center
-                    ) { picture(option) }
-                    Text(title(option), style = MaterialTheme.typography.labelMedium, color = if (on) colors.onSurface else colors.onSurfaceVariant)
-                }
+                Tile(title(option), option == chosen, { onChoose(option) }, Modifier.weight(1f), if (row.size == 1) 3.2f else 1f) { picture(option) }
             }
         }
+    }
+}
+
+/** A choice by its picture, with a ring around the chosen one. */
+@Composable
+internal fun Tile(title: String, chosen: Boolean, onChoose: () -> Unit, modifier: Modifier, ratio: Float = 1f, picture: @Composable BoxScope.() -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val ring by animateColorAsState(if (chosen) colors.primary else colors.primary.copy(alpha = 0f), tween(200), label = "ring")
+    Column(
+        modifier.selectable(chosen, null, Give(MaterialTheme.shapes.large, colors.primary), role = Role.RadioButton, onClick = onChoose).padding(4.dp),
+        Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally
+    ) {
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(ratio).border(2.dp, ring, MaterialTheme.shapes.large).padding(5.dp)
+                .clip(MaterialTheme.shapes.medium).clearAndSetSemantics { },
+            Alignment.Center, content = picture
+        )
+        Text(title, style = MaterialTheme.typography.labelMedium, color = if (chosen) colors.onSurface else colors.onSurfaceVariant, maxLines = 1)
     }
 }
 

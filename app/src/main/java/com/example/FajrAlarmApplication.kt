@@ -1,6 +1,7 @@
 package com.example
 
 import android.app.Application
+import android.content.res.Configuration
 import com.example.alarm.AlarmNotifications
 import com.example.alarm.AlarmScheduler
 import com.example.alarm.PhoneStarter
@@ -16,8 +17,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.retry
 import kotlinx.coroutines.launch
 
@@ -53,6 +56,19 @@ class AppContainer(private val application: Application) {
         }
     }
 
+    /** The widgets wear the look and the clock face of the app. */
+    fun dressWidgets() {
+        scope.launch {
+            userPreferencesRepository.userPrefs
+                .map { listOf(it.look, it.clockFace, it.widgetLook, it.widgetTheme, it.widgetGround) }
+                // As above: not before the first unlock.
+                .retry { delay(60_000); true }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { AlarmWidgets.update(application) }
+        }
+    }
+
     fun rescheduleAlarms(): Job = scope.launch {
         // Fails only while the phone is locked and the alarms still sit in storage it cannot open.
         runCatching { alarmRepository.rescheduleAll() }.getOrNull()?.forEach {
@@ -70,5 +86,11 @@ class FajrAlarmApplication : Application() {
         super.onCreate()
         container = AppContainer(this)
         container.followNextRing()
+        container.dressWidgets()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        AlarmWidgets.update(this)
     }
 }

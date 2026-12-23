@@ -76,7 +76,7 @@ fun clearOf(turn: Float, count: Int): Float = ((abs(turn - round(turn)) * count 
 private val QUARTERS = listOf(0f to "12 ص", 6f to "6 ص", 12f to "12 م", 18f to "6 م")
 
 /** How far out a face reaches in the direction of [turn]: only the square one has corners. */
-private fun ClockFace.reach(turn: Float): Float {
+internal fun ClockFace.reach(turn: Float): Float {
     if (this != ClockFace.SQUARE) return 1f
     val angle = turn * 2 * PI.toFloat()
     return (abs(cos(angle)).pow(5) + abs(sin(angle)).pow(5)).pow(-.2f)

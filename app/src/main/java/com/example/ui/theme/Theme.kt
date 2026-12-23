@@ -86,6 +86,9 @@ private val LightScheme = lightColorScheme(
     onError = Color.White
 )
 
+/** All colours of a look, for the pages and for the widgets. */
+fun Look.colors(dark: Boolean): ColorScheme = (if (dark) DarkScheme else LightScheme).let { tint(dark)?.applyTo(it) ?: it }
+
 /** The one accent, kept for small marks: the hand of the alarm on every dial and ruler. */
 val ColorScheme.hand: Color get() = tertiary
 
@@ -146,7 +149,7 @@ fun FajrAlarmTheme(
         LocalTint provides tint
     ) {
         MaterialTheme(
-            colorScheme = remember(tint, darkTheme) { (if (darkTheme) DarkScheme else LightScheme).let { tint?.applyTo(it) ?: it } },
+            colorScheme = remember(look, darkTheme) { look.colors(darkTheme) },
             typography = FajrTypography,
             shapes = FajrShapes
         ) {

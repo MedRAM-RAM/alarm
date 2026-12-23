@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0 - 2026-12-23
+
+- Cities of every country: 66,000 of them, found by their name in Arabic or Latin letters or by country, and still without internet
+- More accurate Fajr, checked against the official timetables of Malaysia, Indonesia, Singapore, Kazakhstan and Turkey. It came about 17 minutes early in Kazakhstan and 10 in Malaysia
+- Fajr can be moved by up to 30 minutes to agree with the mosque nearby
+- One tap to ring 5, 10, 15, 20, 30, 45 or 60 minutes before the adhan; the ruler still reaches two hours
+- New widget: the next Fajr and the time left until it
+- Widgets can be added from the settings, with a live preview. They come in every look of the app, light or dark, solid or see-through, and the dial follows the clock face you chose
+
 ## 1.2.0 - 2026-12-23
 
 - Fajr alarm that follows the prayer times of your place, up to two hours before or one hour after, with nine calculation methods. Worked out on the phone, from a city you choose or an approximate location

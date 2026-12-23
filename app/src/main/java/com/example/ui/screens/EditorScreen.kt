@@ -46,7 +46,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -77,7 +76,7 @@ import com.example.ui.components.OpenLine
 import com.example.ui.components.PatternGrid
 import com.example.ui.components.PlaceSheet
 import com.example.ui.components.QuietButton
-import com.example.ui.components.RollingText
+import com.example.ui.components.RollingTime
 import com.example.ui.components.Segmented
 import com.example.ui.components.Sheet
 import com.example.ui.components.SwitchLine
@@ -92,7 +91,6 @@ import com.example.ui.components.scrollingPage
 import com.example.ui.icons.Icons
 import com.example.ui.theme.Give
 import com.example.ui.theme.Settle
-import com.example.ui.theme.clockStyle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -243,16 +241,24 @@ fun EditorScreen(
     }
 }
 
-/** The time of the prayer in the place of the wheels, and a ruler to ring before or after it. */
+/** Minutes before the prayer that are one tap away; the ruler has all the others. */
+private val BEFORE_FAJR = listOf(0, 5, 10, 15, 20, 30, 45, 60)
+
+/** The time of the prayer in the place of the wheels, and how long before or after it to ring. */
 @Composable
 private fun FajrTime(at: Long, offset: Int, onOffset: (Int) -> Unit) = Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
     val colors = MaterialTheme.colorScheme
-    val (time, period) = AlarmScheduler.formatTime12Hour(at)
-    Row(Modifier.padding(top = 12.dp)) {
-        RollingText(time, clockStyle(64.sp), colors.onBackground, Modifier.alignByBaseline(), description = "$time $period")
-        Text(period, Modifier.alignByBaseline().padding(start = 8.dp).clearAndSetSemantics { }, style = MaterialTheme.typography.headlineSmall, color = colors.onSurfaceVariant)
-    }
+    RollingTime(at, 64.sp, Modifier.padding(top = 12.dp))
     Text(offsetText(offset), style = MaterialTheme.typography.titleMedium, color = colors.onBackground)
+    if (offset != 0) {
+        val (time, period) = AlarmScheduler.formatTime12Hour(at - offset * 60_000L)
+        Text("الأذان $time $period", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+    }
+    Text(
+        "قبل الأذان بالدقائق", Modifier.padding(top = 16.dp, bottom = 8.dp),
+        style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant
+    )
+    Segmented(BEFORE_FAJR, -offset, { onOffset(-it) }, Modifier.pageWidth().padding(horizontal = 16.dp)) { if (it == 0) "معه" else it.toString() }
     TickRuler(offset, FAJR_OFFSETS, onOffset, "الدقائق قبل الفجر أو بعده", Modifier.padding(top = 8.dp))
 }
 

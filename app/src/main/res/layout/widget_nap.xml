@@ -2,84 +2,133 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@android:id/background"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/widget_ground"
-    android:layoutDirection="rtl"
-    android:paddingStart="16dp"
-    android:paddingEnd="12dp">
+    style="@style/Widget.Alarm"
+    tools:targetApi="31">
 
-    <LinearLayout
-        android:id="@+id/idle"
+    <ImageView
+        android:id="@+id/ground"
+        style="@style/Widget.Alarm.Ground" />
+
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:paddingStart="16dp"
+        android:paddingEnd="12dp">
 
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1.2"
-            android:maxLines="1"
-            android:text="@string/nap"
-            android:textColor="@color/widget_ink"
-            android:textSize="16sp" />
+        <LinearLayout
+            android:id="@+id/idle"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/nap_short"
-            style="@style/WidgetNap"
-            android:text="@string/nap_short" />
+            <TextView
+                android:id="@+id/nap_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1.2"
+                android:maxLines="1"
+                android:text="@string/nap"
+                android:textColor="@color/widget_ink"
+                android:textSize="16sp" />
 
-        <TextView
-            android:id="@+id/nap_middle"
-            style="@style/WidgetNap"
-            android:text="@string/nap_middle" />
+            <FrameLayout
+                android:id="@+id/nap_short"
+                style="@style/Widget.Alarm.Button"
+                android:layout_width="0dp"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1">
 
-        <TextView
-            android:id="@+id/nap_long"
-            style="@style/WidgetNap"
-            android:text="@string/nap_long" />
-    </LinearLayout>
+                <ImageView
+                    android:id="@+id/nap_short_plate"
+                    style="@style/Widget.Alarm.Plate" />
 
-    <LinearLayout
-        android:id="@+id/running"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:visibility="gone">
+                <TextView
+                    android:id="@+id/nap_short_text"
+                    style="@style/Widget.Alarm.Label"
+                    android:text="@string/nap_short" />
+            </FrameLayout>
 
-        <Chronometer
-            android:id="@+id/left"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:fontFamily="sans-serif-medium"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:textColor="@color/widget_ink"
-            android:textSize="32sp" />
+            <FrameLayout
+                android:id="@+id/nap_middle"
+                style="@style/Widget.Alarm.Button"
+                android:layout_width="0dp"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1">
 
-        <TextView
-            android:id="@+id/until"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="16dp"
-            android:layout_weight="1"
-            android:maxLines="1"
-            android:textColor="@color/widget_muted"
-            android:textSize="14sp"
-            tools:text="تصحو 3:40 م" />
+                <ImageView
+                    android:id="@+id/nap_middle_plate"
+                    style="@style/Widget.Alarm.Plate" />
 
-        <TextView
-            android:id="@+id/cancel"
-            android:layout_width="wrap_content"
-            android:layout_height="44dp"
-            android:background="@drawable/widget_plate"
-            android:contentDescription="@string/cancel_nap"
-            android:gravity="center"
-            android:paddingHorizontal="16dp"
-            android:text="@string/cancel"
-            android:textColor="@color/widget_ink"
-            android:textSize="15sp" />
-    </LinearLayout>
+                <TextView
+                    android:id="@+id/nap_middle_text"
+                    style="@style/Widget.Alarm.Label"
+                    android:text="@string/nap_middle" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:id="@+id/nap_long"
+                style="@style/Widget.Alarm.Button"
+                android:layout_width="0dp"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1">
+
+                <ImageView
+                    android:id="@+id/nap_long_plate"
+                    style="@style/Widget.Alarm.Plate" />
+
+                <TextView
+                    android:id="@+id/nap_long_text"
+                    style="@style/Widget.Alarm.Label"
+                    android:text="@string/nap_long" />
+            </FrameLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/running"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <Chronometer
+                android:id="@+id/left"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textColor="@color/widget_ink"
+                android:textSize="32sp" />
+
+            <TextView
+                android:id="@+id/until"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="16dp"
+                android:layout_weight="1"
+                android:maxLines="1"
+                android:textColor="@color/widget_muted"
+                android:textSize="14sp"
+                tools:text="تصحو 3:40 م" />
+
+            <FrameLayout
+                android:id="@+id/cancel"
+                style="@style/Widget.Alarm.Button"
+                android:layout_width="wrap_content"
+                android:contentDescription="@string/cancel_nap">
+
+                <ImageView
+                    android:id="@+id/cancel_plate"
+                    style="@style/Widget.Alarm.Plate" />
+
+                <TextView
+                    android:id="@+id/cancel_text"
+                    style="@style/Widget.Alarm.Label"
+                    android:paddingHorizontal="16dp"
+                    android:text="@string/cancel" />
+            </FrameLayout>
+        </LinearLayout>
+    </FrameLayout>
 </FrameLayout>
