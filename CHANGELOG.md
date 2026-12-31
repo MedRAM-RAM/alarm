@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1 - 2026-12-31
+
+- Two round buttons on the lock screen and in the ringing notification. Stop opens the alarm's chosen challenge. Snooze shows the delay and disappears when the last snooze is used.
+- The ringing screen follows the selected colour theme and places the controls beside the dial in landscape.
+
 ## 1.3.0 - 2026-12-23
 
 - Cities of every country: 66,000 of them, found by their name in Arabic or Latin letters or by country, and still without internet

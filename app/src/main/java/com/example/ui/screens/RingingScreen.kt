@@ -66,7 +66,20 @@ import kotlinx.coroutines.delay
 
 /** The line of ticks moves with the sound and is the progress bar: every right answer lights more of it. */
 @Composable
-fun RingingScreen(ringing: Ringing, wordLanguage: String, onSolved: () -> Unit, onSnooze: () -> Unit, onDone: () -> Unit) {
+fun RingingScreen(
+    ringing: Ringing,
+    wordLanguage: String,
+    showChallenge: Boolean,
+    onStopRequest: () -> Unit,
+    onSolved: () -> Unit,
+    onSnooze: () -> Unit,
+    onDone: () -> Unit
+) {
+    if (!showChallenge) {
+        RingingActions(ringing, onStopRequest, onSnooze)
+        return
+    }
+
     var solved by rememberSaveable { mutableStateOf(false) }
     var progress by remember { mutableFloatStateOf(0f) }
     var seconds by rememberSaveable { mutableIntStateOf(0) }
@@ -137,14 +150,9 @@ private fun Awakening(ringing: Ringing, progress: () -> Float, onSnooze: () -> U
 private fun Head(ringing: Ringing, digits: Float) = Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
     val now by rememberNow()
     val (time, period) = AlarmScheduler.formatTime12Hour(now)
-    val label = when {
-        ringing.isTest -> "تجربة" + ringing.alarm.label.let { if (it.isBlank()) "" else " · $it" }
-        else -> (listOf(ringing.alarm.label) + ringing.alsoDue).filter { it.isNotBlank() }.distinct().joinToString(" · ")
-            .ifBlank { "حان وقت الاستيقاظ" }
-    }
     RollingText(time, clockStyle(digits.sp), MaterialTheme.colorScheme.onBackground, description = "$time $period")
     Text(
-        label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        ringing.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis
     )
 }

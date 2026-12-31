@@ -16,5 +16,7 @@
     <string name="nap_middle">25 د</string>
     <string name="nap_long">45 د</string>
     <string name="cancel">إلغاء</string>
+    <string name="ring_stop">إيقاف</string>
+    <string name="ring_snooze">غفوة</string>
     <string name="cancel_nap">إلغاء القيلولة</string>
 </resources>
