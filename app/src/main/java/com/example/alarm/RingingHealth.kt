@@ -15,7 +15,7 @@ import androidx.core.app.NotificationManagerCompat
 /** What on this phone could keep an alarm from being heard or seen, most serious first. */
 enum class RingingProblem(val title: String, val detail: String, val action: String) {
     NOTIFICATIONS("الإشعارات متوقفة", "بدونها لا تظهر شاشة المنبه والهاتف مقفل", "تفعيل"),
-    FULL_SCREEN("الظهور فوق القفل متوقف", "اسمح به ليظهر التحدي فور الرنين", "سماح"),
+    FULL_SCREEN("الظهور فوق القفل متوقف", "اسمح به لتظهر شاشة المنبه فور الرنين", "سماح"),
     EXACT_TIME("المنبهات الدقيقة متوقفة", "قد يتأخر الرنين عن موعده", "سماح"),
     VOLUME("صوت المنبه مكتوم", "لن تسمع الرنين بمستوى الصوت الحالي", "رفع الصوت")
 }

@@ -9,6 +9,18 @@
         <item name="android:windowBackground">@color/ink</item>
     </style>
 
+    <style name="RingAction">
+        <item name="android:layout_width">72dp</item>
+        <item name="android:layout_height">72dp</item>
+        <item name="android:paddingTop">10dp</item>
+        <item name="android:drawablePadding">2dp</item>
+        <item name="android:gravity">top|center_horizontal</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:stateListAnimator">@null</item>
+    </style>
+
     <!-- The widgets. Their colours here are the ones before the first update; WidgetColors has those that count. -->
     <style name="Widget.Alarm" parent="">
         <item name="android:layout_width">match_parent</item>

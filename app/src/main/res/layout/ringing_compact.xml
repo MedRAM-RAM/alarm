@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The collapsed template has only 48dp of usable height on Android 12 and above. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="48dp"
+    android:layoutDirection="rtl"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <include layout="@layout/ringing_info" />
+
+    <ImageButton
+        android:id="@+id/ring_stop"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@drawable/ring_stop"
+        android:contentDescription="@string/ring_stop"
+        android:src="@drawable/ic_ring_power" />
+
+    <ImageButton
+        android:id="@+id/ring_snooze"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_marginStart="12dp"
+        android:background="@drawable/ring_snooze"
+        android:contentDescription="@string/ring_snooze"
+        android:src="@drawable/ic_ring_snooze" />
+</LinearLayout>

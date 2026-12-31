@@ -1,6 +1,7 @@
 package com.example.alarm
 
 import android.annotation.SuppressLint
+import android.content.Intent
 import android.graphics.Color
 import android.media.AudioManager
 import android.os.Build
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -35,9 +37,24 @@ import kotlinx.coroutines.flow.flowOf
 
 /** Shows whatever [AlarmRingingService] is ringing, over the lock screen, until it is solved or snoozed. */
 class AlarmRingingActivity : ComponentActivity() {
+    // The stop button in the notification goes straight to this ring's challenge, even if
+    // the full-screen intent already opened the activity. A new ring starts with both choices.
+    private var challengeFor by mutableLongStateOf(-1L)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        challengeFor = intent.getLongExtra(EXTRA_CHALLENGE_FOR, challengeFor)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putLong(EXTRA_CHALLENGE_FOR, challengeFor)
+        super.onSaveInstanceState(outState)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        challengeFor = savedInstanceState?.getLong(EXTRA_CHALLENGE_FOR, -1L)
+            ?: intent.getLongExtra(EXTRA_CHALLENGE_FOR, -1L)
         showOverLockScreen()
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         volumeControlStream = AudioManager.STREAM_ALARM
@@ -80,6 +97,8 @@ class AlarmRingingActivity : ComponentActivity() {
                         key(ringing.startedAt) {
                             RingingScreen(
                                 ringing, language,
+                                showChallenge = challengeFor == ringing.startedAt || ringing.isTest,
+                                onStopRequest = { challengeFor = ringing.startedAt },
                                 onSolved = {
                                     solved = true
                                     AlarmRingingService.dismiss(this@AlarmRingingActivity)
@@ -134,5 +153,9 @@ class AlarmRingingActivity : ComponentActivity() {
                 WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
             )
         }
+    }
+
+    companion object {
+        const val EXTRA_CHALLENGE_FOR = "com.example.alarm.CHALLENGE_FOR"
     }
 }

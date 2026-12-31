@@ -44,6 +44,14 @@ data class Ringing(
 ) {
     val canSnooze: Boolean
         get() = !isTest && (alarm.maxSnoozes == 0 || alarm.snoozeCount < alarm.maxSnoozes)
+
+    val title: String
+        get() = if (isTest) {
+            "تجربة" + alarm.label.let { if (it.isBlank()) "" else " · $it" }
+        } else {
+            (listOf(alarm.label) + alsoDue).filter { it.isNotBlank() }.distinct().joinToString(" · ")
+                .ifBlank { "حان وقت الاستيقاظ" }
+        }
 }
 
 /** Owns the sound, the vibration and the ringing state. Screens only follow [ringing]. */
@@ -107,7 +115,8 @@ class AlarmRingingService : Service() {
                 end(ringing) { finish(it, challengeSeconds = seconds.coerceAtLeast(1)) }
             } ?: stopSelf(latestStartId)
             ACTION_SNOOZE_ALARM -> _ringing.value?.let { ringing ->
-                end(ringing) { if (ringing.canSnooze) snooze(it.id) else finish(it) }
+                // An old notification must never dismiss an alarm that has no snoozes left.
+                if (ringing.canSnooze) end(ringing) { snooze(it.id) }
             } ?: stopSelf(latestStartId)
             else -> if (_ringing.value == null) stopSelf(latestStartId)
         }

@@ -7,6 +7,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.view.View
+import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import com.example.MainActivity
 import com.example.R
@@ -27,27 +29,54 @@ object AlarmNotifications {
      */
     fun ringing(context: Context, ringing: Ringing?, onScreen: Boolean): Notification {
         createChannels(context)
-        val openChallenge = PendingIntent.getActivity(
-            context,
-            0,
-            Intent(context, AlarmRingingActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val screen = Intent(context, AlarmRingingActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val open = PendingIntent.getActivity(context, 0, screen, flags)
+        val title = ringing?.title ?: "حان وقت الاستيقاظ"
+        val detail = when {
+            ringing == null -> "المنبه يرن"
+            ringing.canSnooze -> "غفوة " + minutesAr(ringing.alarm.snoozeMinutes)
+            ringing.isTest -> ringing.alarm.getDismissMethodEnum().titleAr
+            else -> "انتهت الغفوات"
+        }
         return NotificationCompat.Builder(context, if (onScreen) QUIET_CHANNEL else RINGING_CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_fajr)
-            .setContentTitle(ringing?.alarm?.label?.ifBlank { null } ?: "حان وقت الاستيقاظ")
-            .setContentText("افتح لحل التحدي وإيقاف الرنين")
+            .setContentTitle(title)
+            .setContentText(detail)
             .setPriority(if (onScreen) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
-            .setContentIntent(openChallenge)
+            .setContentIntent(open)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .apply {
-                if (!onScreen) setFullScreenIntent(openChallenge, true)
-                if (ringing?.canSnooze == true) {
-                    addAction(0, "غفوة ${minutesAr(ringing.alarm.snoozeMinutes)}", snoozeIntent(context))
+                if (!onScreen) setFullScreenIntent(open, true)
+                // The foreground service posts once before it knows which alarm is ringing.
+                if (ringing != null) {
+                    val stop = PendingIntent.getActivity(
+                        context, 1, Intent(screen).putExtra(AlarmRingingActivity.EXTRA_CHALLENGE_FOR, ringing.startedAt), flags
+                    )
+                    val snooze = if (ringing.canSnooze) snoozeIntent(context) else null
+                    fun controls(layout: Int) = RemoteViews(context.packageName, layout).apply {
+                        setTextViewText(R.id.ring_title, title)
+                        setTextViewText(R.id.ring_detail, detail)
+                        if (layout == R.layout.ringing_expanded) {
+                            setInt(R.id.ring_title, "setMaxLines", 2)
+                            setInt(R.id.ring_detail, "setMaxLines", 2)
+                        }
+                        setContentDescription(R.id.ring_stop, "إيقاف المنبه، " + ringing.alarm.getDismissMethodEnum().titleAr)
+                        setOnClickPendingIntent(R.id.ring_stop, stop)
+                        setViewVisibility(R.id.ring_snooze, if (snooze != null) View.VISIBLE else View.GONE)
+                        if (snooze != null) {
+                            setContentDescription(R.id.ring_snooze, detail)
+                            setOnClickPendingIntent(R.id.ring_snooze, snooze)
+                        }
+                    }
+                    setStyle(NotificationCompat.DecoratedCustomViewStyle())
+                    setCustomContentView(controls(R.layout.ringing_compact))
+                    setCustomHeadsUpContentView(controls(R.layout.ringing_expanded))
+                    setCustomBigContentView(controls(R.layout.ringing_expanded))
                 }
             }
             .build()

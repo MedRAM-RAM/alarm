@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layoutDirection="rtl"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <include layout="@layout/ringing_info" />
+
+    <Button
+        android:id="@+id/ring_stop"
+        style="@style/RingAction"
+        android:background="@drawable/ring_stop"
+        android:drawableTop="@drawable/ic_ring_power"
+        android:text="@string/ring_stop"
+        android:textColor="@color/ink" />
+
+    <Button
+        android:id="@+id/ring_snooze"
+        style="@style/RingAction"
+        android:layout_marginStart="12dp"
+        android:background="@drawable/ring_snooze"
+        android:drawableTop="@drawable/ic_ring_snooze"
+        android:text="@string/ring_snooze"
+        android:textColor="@color/widget_ink" />
+</LinearLayout>
